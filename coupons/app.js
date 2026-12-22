@@ -2,12 +2,12 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 7; // זהה למספר שב־sw.js
+const VERSION = 8; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
-const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync';
+const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
 // כל הסכומים נשמרים באגורות שלמות.
-// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', kind:'code'|'link'|'card', code, link, cvv, mod, del, uses:[{id, at, sum, off}]}
+// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', kind:'code'|'link'|'card', code, link, cvv, arch, mod, del, uses:[{id, at, sum, off}]}
 // היתרה היא base פחות השימושים, כך ששימושים משני מכשירים מצטרפים ולא דורסים זה את זה.
 let coupons = [], currentId = null, storeKey = null, onYes = null, toastTimer;
 
@@ -89,9 +89,25 @@ function onlyCode(text) {
 }
 // באייפון קרה שכיתובי הטופס נדבקו לערך של שדה. חותכים מהכיתוב הראשון והלאה, בכל שדה, בכל שינוי ולפני שמירה
 const FORM_TEXT = /(?:בתוקף עד|קוד הקופון|מספר הכרטיס)?\s*\(לא חובה\)|שמירה\s*שמירה|שמירה והוספת עוד|כמה כסף יש בקופון|מה קיבלת\?|הקישור לקופון|אפשר להדביק את כל ההודעה|לכרטיס מתנה נטען|לחיצה לבחירת תאריך/;
+const noSpace = t => t.replace(/\s+/g, '');
+// הטקסט שמופיע בטופס אחרי השדה, כמו שהוא נראה על המסך
+function textAfter(input) {
+  const walk = document.createTreeWalker(input.form, NodeFilter.SHOW_TEXT);
+  let out = '', n;
+  while ((n = walk.nextNode())) if (input.compareDocumentPosition(n) & 4 && n.parentElement.getClientRects().length) out += n.data;
+  return noSpace(out);
+}
+function cutAfter(input) {
+  const v = input.value, after = v.length > 6 ? textAfter(input) : '';
+  for (let i = 1; i <= v.length - 6; i++) {
+    const tail = noSpace(v.slice(i));
+    if (tail.length >= 6 && after.startsWith(tail)) { input.value = v.slice(0, i).trim(); return; }
+  }
+}
 function cleanField(input) {
+  cutAfter(input);
   const at = input.value.search(FORM_TEXT);
-  if (at >= 0) input.value = input.value.slice(0, at).trim();
+  if (at >= 0) { input.value = input.value.slice(0, at).trim(); cutAfter(input); }
 }
 const kindOf = c => c.kind || 'code';
 const digits = t => /^\d[\d\s-]*$/.test(t) ? t.replace(/[\s-]/g, '') : t;
@@ -127,8 +143,8 @@ function fit(el, max, min) {
 }
 function fitAll() {
   const least = 14 / parseFloat(getComputedStyle(root).fontSize);
-  fit($('vCode'), 1.9, least); fit($('yShow'), 1.9, least);
-  document.querySelectorAll('#sList .num, #iList .num').forEach(e => fit(e, 1.3, least));
+  fit($('vCode'), 1.7, least); fit($('yShow'), 1.7, least);
+  document.querySelectorAll('#sList .num, #iList .num, #aList .num').forEach(e => fit(e, e.closest('.coupon') ? 1.08 * scale() : 1.15, Math.min(least, scale())));
 }
 
 // אותו מספר או אותו קישור, גם אם נכתבו עם רווחים או מקפים אחרים
@@ -136,44 +152,56 @@ const sameKey = c => !c.code ? findLink(c.link || '') : (c.code || '').replace(/
 const twinOf = (data, id) => sameKey(data) && coupons.find(c => !c.del && c.id !== id && sameKey(c) === sameKey(data));
 const isTwin = c => live().some(x => x.id !== c.id && sameKey(c) && sameKey(x) === sameKey(c));
 
-function card(title, count, first, sum, onclick, num) {
-  const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), stub = make('span', 'left');
-  who.append(make('span', num ? 'shop num' : 'shop', title));
-  if (count > 1) who.append(make('span', 'when', `${count} קופונים`));
+const COLORS = ['#0a5fb4', '#1e7a3c', '#8a4b08', '#6b3fa0', '#a8145a', '#0b7285'];
+const colorOf = shop => COLORS[[...keyOf(shop)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) % COLORS.length];
+// מלבן ברשימה. {title, num, mono, list, onclick}
+function card({ title, num, mono, list, onclick }) {
+  const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), sum = total(list), first = list[0];
+  if (mono) { const m = make('span', 'mono', [...title.trim()][0]); m.style.background = colorOf(title); m.setAttribute('aria-hidden', 'true'); b.append(m); }
+  who.append(make('span', num ? 'num shop' : 'shop', title));
+  const sub = make('span', 'sub'), parts = [];
+  if (list.length > 1) parts.push(make('span', '', `${list.length} קופונים`));
   if (sum) {
     const [t, k] = whenText(first);
-    if (t) who.append(make('span', 'when ' + k, count > 1 && k === 'soon' ? 'הקרוב: ' + t : t));
-    if (k === 'over') b.classList.add('expired');
-    stub.append(make('small', '', count > 1 ? 'נשאר ביחד' : 'נשאר'));
-    if (count > 1 ? inStore(keyOf(first.shop)).some(isTwin) : isTwin(first)) who.append(make('span', 'when over', 'מופיע פעמיים'));
-  } else b.classList.add('done');
-  const m = money(sum);
-  stub.append(make('span', 'money' + (m.length > 6 ? ' long' : ''), sum ? m : 'נגמר'));
-  b.append(who, stub);
+    if (t) parts.push(make('span', k, t));
+    if (k === 'over') b.classList.add('dim');
+    if (list.some(isTwin)) parts.push(make('span', 'over', 'מופיע פעמיים'));
+  } else { b.classList.add('dim'); parts.push(make('span', '', 'נוצל במלואו')); }
+  parts.forEach((p, i) => { if (i) sub.append(' · '); sub.append(p); });
+  if (parts.length) who.append(sub);
+  b.append(who, make('span', 'money', money(sum)));
   b.onclick = onclick;
   li.append(b);
   return li;
 }
-const live = () => coupons.filter(c => !c.del && left(c) > 0).sort((a, b) => rank(a) - rank(b) || a.shop.localeCompare(b.shop, 'he') || (a.id < b.id ? -1 : 1));
+const title = c => c.code ? showNum(c.code) : c.link ? 'קישור' : 'קופון';
+const lastUse = c => liveUses(c).at(-1)?.at || 0;
+const usedUp = () => coupons.filter(c => !c.del && !c.arch && !left(c)).sort((a, b) => lastUse(b) - lastUse(a));
+const archived = () => coupons.filter(c => !c.del && c.arch).sort((a, b) => b.mod - a.mod);
+const shopCard = c => card({ title: c.shop, mono: true, list: [c], onclick: () => openView(c.id) });
+const live = () => coupons.filter(c => !c.del && !c.arch && left(c) > 0).sort((a, b) => rank(a) - rank(b) || a.shop.localeCompare(b.shop, 'he') || (a.id < b.id ? -1 : 1));
 const inStore = key => live().filter(c => keyOf(c.shop) === key);
 
 function render() {
-  const all = live(), groups = new Map();
+  const all = live(), groups = new Map(), done = usedUp(), arch = archived();
   for (const c of all) { const k = keyOf(c.shop); groups.has(k) ? groups.get(k).push(c) : groups.set(k, [c]); }
-  const lastUse = c => liveUses(c).at(-1)?.at || 0;
-  const done = coupons.filter(c => !c.del && !left(c)).sort((a, b) => lastUse(b) - lastUse(a));
   $('find').hidden = groups.size < 7;
   const want = $('find').hidden ? '' : keyOf($('find').value);
   const shown = [...groups].filter(([k]) => k.includes(want));
   $('noFind').hidden = !all.length || shown.length > 0;
   $('active').replaceChildren(...shown.map(([k, g]) =>
-    card(g[0].shop, g.length, g[0], total(g), () => g.length > 1 ? openStore(k) : openView(g[0].id))));
-  $('done').replaceChildren(...done.map(c => card(c.shop, 1, c, 0, () => openView(c.id))));
+    card({ title: g[0].shop, mono: true, list: g, onclick: () => g.length > 1 ? openStore(k) : openView(g[0].id) })));
+  $('done').replaceChildren(...done.map(shopCard));
   $('empty').hidden = all.length > 0;
   $('doneBox').hidden = !done.length;
-  $('doneBox').firstElementChild.textContent = `קופונים שנגמרו (${done.length})`;
-  $('total').hidden = !all.length;
-  $('total').replaceChildren('נשאר לך בסך הכול ', make('b', 'money', money(all.filter(c => !expired(c)).reduce((s, c) => s + left(c), 0))));
+  $('doneTitle').textContent = `נוצלו (${done.length})`;
+  $('archiveBox').hidden = !arch.length;
+  $('archiveCount').textContent = arch.length;
+  const good = all.filter(c => !expired(c)), soon = good.filter(c => daysLeft(c.until) <= 30).length;
+  $('total').firstElementChild.textContent = money(good.reduce((s, c) => s + left(c), 0));
+  $('totalInfo').textContent = [good.length === 1 ? 'קופון אחד' : `${good.length} קופונים`,
+    soon && (soon === 1 ? 'אחד פג בחודש הקרוב' : `${soon} פגים בחודש הקרוב`)].filter(Boolean).join(' · ');
+  if ($('archivePage').open) fillArchive();
   if ($('store').open) fillStore();
   if (currentId && ['view', 'partPage', 'editPage'].some(d => $(d).open)) {
     if (cur()) { if ($('view').open) fillView(); if ($('partPage').open) fillPart(); }
@@ -187,16 +215,28 @@ function fillStore() {
   const list = inStore(storeKey);
   if (!list.length) return $('store').close();
   $('sShop').textContent = list[0].shop;
-  $('sTotal').replaceChildren(list.length > 1 ? `${list.length} קופונים, נשאר ביחד ` : 'נשאר ', make('b', 'money', money(total(list))));
-  $('sList').replaceChildren(...list.map(c => card(c.code ? showNum(c.code) : c.link ? 'קישור' : 'קופון', 1, c, left(c), () => openView(c.id), !!c.code)));
+  $('sTotal').replaceChildren(list.length > 1 ? `${list.length} קופונים · יתרה ` : 'יתרה ', make('b', 'money', money(total(list))));
+  $('sList').replaceChildren(...list.map(c => card({ title: title(c), num: !!c.code, list: [c], onclick: () => openView(c.id) })));
   fitAll();
 }
+function fillArchive() {
+  const list = archived();
+  if (!list.length) return $('archivePage').close();
+  $('aList').replaceChildren(...list.map(shopCard));
+}
+$('openArchive').onclick = () => { show('archivePage'); fillArchive(); };
+$('archiveAll').onclick = () => {
+  const list = usedUp(), n = list.length;
+  ask(n === 1 ? 'להעביר את הקופון שנוצל לארכיון?' : `להעביר ${n} קופונים שנוצלו לארכיון?`, 'העברה לארכיון', () => {
+    for (const c of usedUp()) { c.arch = true; touch(c); }
+    save(); toast('הועבר לארכיון');
+  });
+};
 function openStore(key) { storeKey = key; show('store'); fillStore(); $('store').scrollTop = 0; }
 
 function fillView() {
   const c = cur(), n = left(c), uses = liveUses(c);
   $('vShop').textContent = c.shop;
-  $('vLabel').textContent = n ? 'נשאר בקופון' : 'הקופון נגמר';
   $('vLeft').textContent = money(n);
   const [t, k] = n ? whenText(c) : ['', ''];
   $('vWhen').textContent = t; $('vWhen').className = 'when ' + k; $('vWhen').hidden = !t;
@@ -211,14 +251,27 @@ function fillView() {
   $('copy').hidden = !(link || c.code);
   $('copy').textContent = $('copy').dataset.label = !c.code ? 'העתקת הקישור' : kind === 'card' ? 'העתקת המספר' : 'העתקת הקוד';
   $('vCode').textContent = showNum(c.code || ''); fitAll();
-  $('vActions').hidden = !n;
+  $('vActions').hidden = !n || c.arch;
+  const canArchive = !n || expired(c);
+  $('vArchive').hidden = !(c.arch || canArchive);
+  $('archive').hidden = !(c.arch || canArchive);
+  $('vArchive').textContent = $('archive').firstElementChild.textContent = c.arch ? 'החזרה מהארכיון' : 'העברה לארכיון';
   $('vUses').hidden = !uses.length;
   $('vUses').querySelector('ul').replaceChildren(...uses.slice().reverse().map(u => {
     const li = make('li'); li.append(make('span', '', showDate(new Date(u.at))), make('b', 'money', money(u.sum))); return li;
   }));
-  if (uses.length) $('undo').textContent = `טעות? החזרת ${inText(uses.at(-1).sum)} לקופון`;
+  if (uses.length) $('undo').textContent = `ביטול השימוש האחרון (${inText(uses.at(-1).sum)})`;
 }
-function openView(id) { currentId = id; show('view'); fillView(); $('view').scrollTop = 0; }
+function menu(open) { $('vMenu').hidden = !open; $('vMore').setAttribute('aria-expanded', open); }
+$('vMore').onclick = e => { e.stopPropagation(); menu($('vMenu').hidden); };
+$('view').addEventListener('click', () => menu(false));
+$('view').addEventListener('cancel', e => { if (!$('vMenu').hidden) { e.preventDefault(); menu(false); } });
+$('archive').onclick = $('vArchive').onclick = () => {
+  const c = cur();
+  c.arch = !c.arch; touch(c); save(); $('view').close();
+  toast(c.arch ? 'הועבר לארכיון' : 'הוחזר מהארכיון');
+};
+function openView(id) { currentId = id; menu(false); show('view'); fillView(); $('view').scrollTop = 0; }
 
 function closeAll(except) { document.querySelectorAll('dialog[open]').forEach(d => d.id !== except && d.close()); }
 function toast(t) {
@@ -244,22 +297,22 @@ function use(sum) {
   const c = cur();
   c.uses.push({ id: newId(), at: Date.now(), sum });
   closeAll('store'); save();
-  toast(left(c) ? `נשמר. בקופון של ${c.shop} נשארו ${inText(left(c))}` : `נשמר. הקופון של ${c.shop} נגמר`);
+  toast(left(c) ? `נשמר. יתרה ב${c.shop}: ${inText(left(c))}` : `הקופון של ${c.shop} נוצל במלואו`);
 }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('askYes').onclick = () => { $('ask').close(); onYes(); };
-$('useAll').onclick = () => ask(`השתמשת בכל ה־${inText(left(cur()))} של ${cur().shop}?`, 'כן, השתמשתי בהכול', () => use(left(cur())));
+$('useAll').onclick = () => ask(`השתמשת בכל ה־${inText(left(cur()))} של ${cur().shop}?`, 'אישור', () => use(left(cur())));
 $('undo').onclick = () => {
   const u = liveUses(cur()).at(-1);
   ask(`להחזיר ${inText(u.sum)} לקופון?`, 'כן, להחזיר', () => {
     const now = cur()?.uses.find(x => x.id === u.id);
-    if (now) { now.off = true; save(); $('view').scrollTop = 0; }
+    if (now) { now.off = true; if (cur().arch) { cur().arch = false; touch(cur()); } save(); $('view').scrollTop = 0; }
   });
 };
 $('copy').onclick = () => copy($('copy'), !cur().code ? findLink(cur().link) : digits(cur().code));
 
 function fillPart() {
-  $('pTitle').replaceChildren(cur().shop + ': נשארו ', make('span', 'money', money(left(cur()))));
+  $('pTitle').replaceChildren(cur().shop + ' · יתרה ', make('span', 'money', money(left(cur()))));
   $('pSum').oninput();
 }
 $('usePart').onclick = () => {
@@ -267,14 +320,15 @@ $('usePart').onclick = () => {
   show('partPage'); $('pSum').focus();
 };
 $('pSum').oninput = () => {
+  $('pSum').style.width = Math.max(1, $('pSum').value.length) + .3 + 'ch';
   const s = parseMoney($('pSum').value), n = left(cur()), ok = s > 0 && s <= n;
-  fail('pSum', 'pErr', s > n ? 'זה יותר ממה שנשאר בקופון' : '');
-  $('pAfter').replaceChildren(...(ok ? ['אחרי זה יישארו ', make('b', 'money', money(n - s))] : []));
+  fail('pSum', 'pErr', s > n ? 'הסכום גדול מהיתרה בקופון' : '');
+  $('pAfter').replaceChildren(...(ok ? ['יתרה אחרי השימוש: ', make('b', 'money', money(n - s))] : []));
 };
 $('partForm').onsubmit = e => {
   e.preventDefault();
   const s = parseMoney($('pSum').value);
-  if (fail('pSum', 'pErr', !(s > 0) ? 'צריך לכתוב סכום, למשל 50' : s > left(cur()) ? 'זה יותר ממה שנשאר בקופון' : '')) return $('pSum').focus();
+  if (fail('pSum', 'pErr', !(s > 0) ? 'צריך לכתוב סכום, למשל 50' : s > left(cur()) ? 'הסכום גדול מהיתרה בקופון' : '')) return $('pSum').focus();
   use(s);
 };
 
@@ -282,8 +336,9 @@ const pickedKind = () => document.querySelector('#eKinds input:checked').value;
 function setKind(k) {
   document.querySelector(`#eKinds input[value=${k}]`).checked = true;
   $('fCode').hidden = k === 'link'; $('fLink').hidden = k !== 'link';
-  $('fCard').hidden = k !== 'card'; $('fDate').hidden = k === 'card';
-  $('eCodeLabel').textContent = k === 'card' ? 'מספר הכרטיס' : 'קוד הקופון';
+  $('fExp').hidden = $('fCvv').hidden = k !== 'card'; $('fDate').hidden = k === 'card';
+  $('eCodeLabel').textContent = k === 'card' ? 'מספר כרטיס' : 'מספר';
+  $('eHint').textContent = k === 'link' ? 'אפשר להדביק הודעה שלמה, והקישור יימצא לבד.' : k === 'card' ? 'לכרטיס מתנה נטען. לא לשמור כאן כרטיס אשראי רגיל.' : 'מספר ותוקף הם לא חובה.';
   $('eCode').inputMode = k === 'card' ? 'numeric' : 'text';
 }
 $('eKinds').onchange = () => setKind(pickedKind());
@@ -317,8 +372,8 @@ function openEdit(c, shop = '', kind = 'code') {
   $('eExp').value = c && kindOf(c) === 'card' ? expText(c.until) : '';
   $('eCvv').value = c?.cvv || '';
   setKind(c ? kindOf(c) : kind); fail('eLink', 'eLinkErr', ''); fail('eExp', 'eExpErr', '');
-  $('del').hidden = !c; $('more').hidden = $('openImport').hidden = !!c;
-  $('eSum').closest('.field').hidden = !!c && !left(c);
+  $('more').hidden = $('importBox').hidden = !!c;
+  $('fSum').hidden = !!c && !left(c);
   const shops = c || shop ? [] : [...new Map(live().reverse().map(x => [keyOf(x.shop), x.shop])).values()].reverse().slice(0, 6);
   $('eShops').hidden = !shops.length;
   $('eShops').replaceChildren(...shops.map(name => {
@@ -335,7 +390,6 @@ const dateLook = () => $('eDate').parentElement.classList.toggle('none', !$('eDa
 $('eDate').oninput = $('eDate').onchange = dateLook;
 $('add').onclick = () => openEdit(null);
 $('sAdd').onclick = () => openEdit(null, $('sShop').textContent);
-$('vAdd').onclick = () => { const shop = cur().shop; $('view').close(); openEdit(null, shop); };
 $('edit').onclick = () => openEdit(cur());
 $('editForm').onsubmit = e => {
   e.preventDefault();
@@ -354,7 +408,7 @@ $('editForm').onsubmit = e => {
   const twin = twinOf(data, c?.id), more = e.submitter?.value === 'more';
   const keep = () => keepCoupon(c && cur(), data, sum, more);
   if (!twin || (c && sameKey(c) === sameKey(data))) return keep();
-  ask(`${kind === 'link' ? 'הקישור' : 'המספר'} הזה כבר ברשימה: ${twin.shop}, ${left(twin) ? 'נשאר ' + inText(left(twin)) : 'קופון שנגמר'}. לשמור עוד אחד?`, 'כן, לשמור בכל זאת', keep);
+  ask(`${kind === 'link' ? 'הקישור' : 'המספר'} הזה כבר ברשימה: ${twin.shop}, ${twin.arch ? 'בארכיון' : left(twin) ? 'יתרה ' + inText(left(twin)) : 'נוצל במלואו'}. לשמור עוד אחד?`, 'לשמור בכל זאת', keep);
 };
 function keepCoupon(c, data, sum, more) {
   const { shop, until, kind } = data, usedUp = c && !left(c);
@@ -367,9 +421,9 @@ function keepCoupon(c, data, sum, more) {
   }
   closeAll('store'); save(); toast('הקופון נשמר');
 }
-$('del').onclick = () => ask(`למחוק את הקופון של ${cur().shop}? אי אפשר לבטל מחיקה.`, 'כן, למחוק', () => {
+$('del').onclick = () => ask(`למחוק את הקופון של ${cur().shop}? אי אפשר לבטל מחיקה.`, 'מחיקה', () => {
   const c = cur();
-  if (c) { Object.assign(c, { del: true, shop: '', code: '', link: '', cvv: '', until: '', base: 0, uses: [] }); touch(c); }
+  if (c) { Object.assign(c, { del: true, shop: '', code: '', link: '', cvv: '', arch: false, until: '', base: 0, uses: [] }); touch(c); }
   closeAll('store'); save(); toast('הקופון נמחק');
 });
 
@@ -398,15 +452,16 @@ function readMessage() {
   countFound(); importStep(2); fitAll();
 }
 function foundCard(it, i) {
-  const li = make('li'), h = make('h3', '', `קופון ${i + 1}`), body = make('div', 'body'), b = make('button', 'btn quiet');
-  if (it.twin) h.append(make('span', 'when over', 'כבר ברשימה'));
+  const li = make('li'), h = make('h3', '', `קופון ${i + 1}`), body = make('div', 'body'), b = make('button', 'row act');
+  if (it.twin) h.append(make('span', 'over', 'כבר ברשימה'));
   const field = (id, label, value, attrs) => {
-    const f = make('div', 'field'), l = make('label', '', label), input = make('input'), err = make('p', 'err');
+    const f = make('div', 'row'), l = make('label', '', label), input = make('input'), err = make('p', 'err'), out = document.createDocumentFragment();
     input.id = id + i; l.htmlFor = input.id; input.value = value; err.id = input.id + 'Err'; err.setAttribute('role', 'alert');
     input.autocomplete = 'off'; input.setAttribute('aria-describedby', err.id);
     for (const k in attrs) input.setAttribute(k, attrs[k]);
-    if (id === 'iSum') { const w = make('div', 'sum'); w.append(input); f.append(l, w, err); } else f.append(l, input, err);
-    return f;
+    if (id === 'iSum') { const w = make('div', 'sum'); w.append(input); f.append(l, w); } else f.append(l, input);
+    out.append(f, err);
+    return out;
   };
   const facts = make('div', 'facts'), exp = whenText(it)[0];
   if (it.code) facts.append(make('span', 'num', showNum(it.code)));
@@ -414,7 +469,7 @@ function foundCard(it, i) {
   if (it.near) facts.append(make('p', 'err', `ליד המספר היו עוד ספרות: \u2066${it.near}\u2069. כדאי להשוות להודעה`));
   const more = [it.cvv && 'CVV / קוד סודי: ' + it.cvv, exp || 'בלי תוקף'].filter(Boolean).join(' · ');
   facts.append(make('div', '', more));
-  body.append(facts, field('iShop', 'שם החנות', it.shop, { maxlength: 60 }), field('iSum', 'כמה כסף יש בקופון?', it.sum ? it.sum / 100 : '', { inputmode: 'decimal' }));
+  body.append(facts, field('iShop', 'חנות', it.shop, { maxlength: 60, placeholder: 'שם החנות' }), field('iSum', 'יתרה', it.sum ? it.sum / 100 : '', { inputmode: 'decimal', placeholder: '0' }));
   b.type = 'button';
   const look = () => { li.classList.toggle('off', !it.on); b.textContent = it.on ? 'לא להוסיף את זה' : 'להוסיף גם את זה'; };
   b.onclick = () => { it.on = !it.on; look(); countFound(); fitAll(); };
@@ -487,7 +542,7 @@ async function unseal(l, data) {
 }
 
 const tidy = list => list.map(c => ({
-  id: c.id, shop: c.shop, base: c.base, until: c.until || '', kind: kindOf(c), code: c.code || '', link: c.link || '', cvv: c.cvv || '', mod: c.mod, del: !!c.del,
+  id: c.id, shop: c.shop, base: c.base, until: c.until || '', kind: kindOf(c), code: c.code || '', link: c.link || '', cvv: c.cvv || '', arch: !!c.arch, mod: c.mod, del: !!c.del,
   uses: c.uses.map(u => ({ id: u.id, at: u.at, sum: u.sum, off: !!u.off })).sort((a, b) => a.id < b.id ? -1 : 1),
 })).sort((a, b) => a.id < b.id ? -1 : 1);
 function merge(a, b) {
@@ -525,6 +580,7 @@ async function exchange(l) {
   }
   throw new Error('conflict');
 }
+function syncText(long, short = long) { $('syncState').textContent = long; $('topSync').textContent = short; }
 function sync() {
   if (!link) return Promise.resolve();
   if (busy) { again = true; return busy; }
@@ -532,9 +588,9 @@ function sync() {
   return busy = (async () => {
     try {
       do { again = false; await exchange(l); } while (again && link === l);
-      if (link === l) $('syncState').textContent = 'מסונכרן';
+      if (link === l) syncText('מסונכרן');
     } catch {
-      if (link === l) $('syncState').textContent = 'נשמר במכשיר הזה. יסתנכרן כשיהיה חיבור.';
+      if (link === l) syncText('נשמר במכשיר הזה. יסתנכרן כשיהיה חיבור.', 'לא מקוון');
     } finally { busy = null; }
     if (link && link !== l) sync();
   })();
@@ -548,7 +604,7 @@ function listen() {
 function setLink(l) {
   link = l;
   try { l ? localStorage.setItem(SYNC_KEY, l.code) : localStorage.removeItem(SYNC_KEY); } catch {}
-  $('syncState').textContent = l ? 'מסתנכרן…' : '';
+  syncText(l ? 'מסתנכרן…' : ''); $('syncOn').textContent = l ? 'פועל' : 'כבוי';
   $('yOff').hidden = !!l; $('yOn').hidden = !l;
   $('yShow').textContent = l ? showCode(l.code) : ''; fitAll();
   listen();
@@ -594,6 +650,113 @@ async function startSync() {
 addEventListener('online', () => { listen(); sync(); });
 setInterval(() => { if (!document.hidden && link) { if (stream?.readyState === 2) listen(); sync(); } }, 60000);
 
+/* ---------- הגדרות וגיבוי ---------- */
+let prefs = {};
+try { prefs = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch {}
+const setPref = (k, v) => { prefs[k] = v; try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {} };
+const SCALES = [.72, .86, 1, 1.2, 1.45];
+function scale() { return SCALES[prefs.size] || 1; }
+function applySize() { document.documentElement.style.setProperty('--k', scale()); fitAll(); }
+$('size').oninput = () => { setPref('size', +$('size').value); applySize(); };
+function backupNote() { $('lastBackup').textContent = prefs.backupAt ? 'גיבוי אחרון: ' + showDate(new Date(prefs.backupAt)) : 'עוד לא נשמר גיבוי.'; }
+$('openSettings').onclick = () => {
+  $('size').value = prefs.size ?? 2;
+  const demo = { id: '', shop: 'חנות לדוגמה', base: 15000, uses: [], until: '' };
+  $('sizeDemo').replaceChildren(card({ title: demo.shop, mono: true, list: [demo], onclick: null }));
+  backupNote(); show('settings'); $('settings').scrollTop = 0;
+};
+
+const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+const unb64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+async function passKey(pass, salt) {
+  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+// קובץ גיבוי עלול להיות פגום או זר: לוקחים ממנו רק מה שבנוי נכון
+function readBackup(list) {
+  if (!Array.isArray(list)) throw new Error('format');
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', int = v => Number.isSafeInteger(v) && v >= 0;
+  return tidy(list.filter(c => c && !c.del && str(c.id, 80) && str(c.shop, 60) && int(c.base) && Array.isArray(c.uses)).map(c => ({
+    id: str(c.id, 80), shop: str(c.shop, 60), base: c.base, until: /^\d{4}-\d\d-\d\d$/.test(c.until) ? c.until : '',
+    kind: ['code', 'link', 'card'].includes(c.kind) ? c.kind : 'code', code: str(c.code, 300), link: findLink(str(c.link, 2000)), cvv: str(c.cvv, 8),
+    arch: c.arch === true, mod: int(c.mod) ? c.mod : 1,
+    uses: c.uses.filter(u => u && str(u.id, 80) && int(u.at) && int(u.sum)).map(u => ({ id: str(u.id, 80), at: u.at, sum: u.sum, off: u.off === true })),
+  })));
+}
+// מה חסר כאן. קופון שנמחק חוזר עם מזהה קבוע חדש, כדי ששחזור כפול לא יכפיל אותו
+function missing(list) {
+  const mine = new Map(coupons.map(c => [c.id, c])), out = [];
+  for (const c of list) {
+    let id = c.id;
+    while (mine.get(id)?.del) id += 'r';
+    if (!mine.has(id)) out.push({ ...c, id });
+  }
+  return out;
+}
+function restore(list) {
+  const add = missing(list);
+  if (!add.length) return ask(list.length ? 'כל הקופונים שבגיבוי כבר נמצאים כאן.' : 'אין קופונים בגיבוי הזה.', 'הבנתי', () => {});
+  ask(`בגיבוי ${list.length} קופונים, ומתוכם ${add.length} חסרים כאן. להוסיף אותם? קופונים שכבר נמצאים כאן לא ישתנו.`, 'שחזור', () => {
+    const now = missing(list);
+    for (const c of now) touch(c);
+    coupons.push(...now); closeAll(); save(); toast(now.length === 1 ? 'שוחזר קופון אחד' : `שוחזרו ${now.length} קופונים`);
+  });
+}
+let sealed = null; // גיבוי מוצפן שמחכה לסיסמה
+function openBackup(box) {
+  sealed = box;
+  $('bTitle').textContent = box ? 'שחזור מגיבוי' : 'שמירת גיבוי';
+  $('bLead').textContent = box ? 'הגיבוי הזה מוגן בסיסמה.' : 'נוצר קובץ עם כל הקופונים. אפשר לשמור אותו ב״קבצים״ או לשלוח לעצמך.';
+  $('bFoot').textContent = box ? '' : 'לא חובה, אבל בלי סיסמה כל מי שיש לו את הקובץ יכול לראות את הקופונים. סיסמה שנשכחה אי אפשר לשחזר.';
+  $('bGo').textContent = box ? 'פתיחת הגיבוי' : 'שמירת הגיבוי';
+  $('bPass').value = ''; fail('bPass', 'bErr', ''); show('backupPage');
+}
+async function saveBackup(pass) {
+  const list = tidy(coupons.filter(c => !c.del)), out = { app: 'coupons', v: 1, at: Date.now() };
+  if (pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(pass, salt), new TextEncoder().encode(JSON.stringify(list)));
+    out.box = { salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(box)) };
+  } else out.coupons = list;
+  const d = new Date(), name = `coupons-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}.json`;
+  const file = new File([JSON.stringify(out)], name, { type: 'application/json' });
+  if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+  else {
+    const a = make('a'), url = URL.createObjectURL(file);
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  setPref('backupAt', Date.now()); backupNote();
+}
+$('openBackup').onclick = () => coupons.some(c => !c.del) ? openBackup(null) : toast('אין עדיין קופונים לגבות');
+$('openRestore').onclick = () => { $('file').value = ''; $('file').click(); };
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    if (f.size > 5e6) throw new Error('size');
+    const d = JSON.parse(await f.text());
+    if (d?.app !== 'coupons') throw new Error('format');
+    if (d.box) openBackup(d.box); else restore(readBackup(d.coupons));
+  } catch { toast('הקובץ הזה הוא לא גיבוי של האפליקציה'); }
+};
+$('backupForm').onsubmit = async e => {
+  e.preventDefault();
+  const pass = $('bPass').value, box = sealed;
+  fail('bPass', 'bErr', ''); $('bGo').disabled = true;
+  try {
+    if (!box) { await saveBackup(pass); $('backupPage').close(); toast('הגיבוי מוכן'); return; }
+    let list;
+    try {
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, await passKey(pass, unb64(box.salt)), unb64(box.data));
+      list = readBackup(JSON.parse(new TextDecoder().decode(plain)));
+    } catch { return fail('bPass', 'bErr', 'הסיסמה לא נכונה, או שהקובץ פגום'); }
+    $('backupPage').close(); restore(list);
+  } catch (err) {
+    if (err?.name !== 'AbortError') fail('bPass', 'bErr', 'לא הצלחנו לשמור את הגיבוי. כדאי לנסות שוב');
+  } finally { $('bGo').disabled = false; }
+};
+
 /* ---------- הפעלה ---------- */
 // טקסט ענק בהגדרות הטלפון: מגדילים, אבל לא עד שהמסך נשבר
 const root = document.documentElement;
@@ -603,13 +766,13 @@ $('install').hidden = !(/iPhone|iPad/.test(navigator.userAgent) && !standalone);
 let worker = null, stale = false;
 $('ver').textContent = 'גרסה ' + VERSION;
 // גרסה חדשה הותקנה: נטענת מיד, או בחזרה הבאה לאפליקציה אם באמצע הקלדה
-function refresh() { if (stale && !['editPage', 'importPage', 'partPage', 'syncPage', 'ask'].some(d => $(d).open)) location.reload(); }
+function refresh() { if (stale && !['editPage', 'importPage', 'partPage', 'syncPage', 'backupPage', 'ask'].some(d => $(d).open)) location.reload(); }
 document.addEventListener('visibilitychange', () => {
   listen();
   if (document.hidden) return;
   refresh(); capText(); render(); sync(); worker?.update().catch(() => {});
 });
-capText(); load(); render(); startSync();
+capText(); load(); applySize(); render(); startSync();
 addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const had = navigator.serviceWorker.controller;
