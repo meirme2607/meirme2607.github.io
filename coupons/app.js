@@ -2,7 +2,7 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 12; // זהה למספר שב־sw.js
+const VERSION = 13; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
@@ -168,12 +168,13 @@ function setTones(shops) {
     times[c]++; tones.set(k, c);
   }
 }
-// מלבן ברשימה. {title, num, mono, list, onclick}
-function card({ title, num, mono, list, onclick }) {
+// מלבן ברשימה. {title, num, mono, note, list, onclick}
+function card({ title, num, mono, note, list, onclick }) {
   const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), sum = total(list), first = list[0];
   if (mono) { const m = make('span', 'mono', [...title.trim()][0]); m.style.background = colorOf(title); m.setAttribute('aria-hidden', 'true'); b.append(m); }
   who.append(make('span', num ? 'num shop' : 'shop', title));
   const sub = make('span', 'sub'), parts = [];
+  if (note) parts.push(make('span', '', note));
   if (sum) {
     const [t, k] = whenText(first);
     if (t) parts.push(make('span', k, t));
@@ -235,12 +236,29 @@ function render() {
 
 $('find').oninput = render;
 
+// מסך החנות: קודם מה שנוצל חלקית, אחר כך לפי מחיר מהגבוה לנמוך, ובסוף מה שפג
+function priceGroups(list) {
+  const good = list.filter(c => !expired(c)), part = good.filter(used), prices = new Map();
+  for (const c of good) if (!used(c)) prices.has(c.base) ? prices.get(c.base).push(c) : prices.set(c.base, [c]);
+  return [['בשימוש', part], ...[...prices].sort((a, b) => b[0] - a[0]), ['פג התוקף', list.filter(expired)]].filter(g => g[1].length);
+}
+// מסגרת: אדום = נשארו עד 7 ימים, כתום = נוצל חלקית, ירוק = מלא
+function storeCard(c) {
+  const li = card({ title: title(c), num: !!c.code, note: used(c) ? 'מתוך ' + inText(c.base) : '', list: [c], onclick: () => openView(c.id) });
+  if (!expired(c)) li.firstElementChild.classList.add(daysLeft(c.until) <= 7 ? 'urgent' : used(c) ? 'part' : 'full');
+  return li;
+}
 function fillStore() {
   const list = inStore(storeKey);
   if (!list.length) return $('store').close();
   $('sShop').textContent = list[0].shop;
   $('sTotal').replaceChildren('יתרה', make('b', 'money', money(total(list))));
-  $('sList').replaceChildren(...list.map(c => card({ title: title(c), num: !!c.code, list: [c], onclick: () => openView(c.id) })));
+  $('sList').replaceChildren(...priceGroups(list).flatMap(([name, group]) => {
+    const head = make('li', 'price'), h = make('h3', '', typeof name === 'number' ? undefined : name);
+    if (typeof name === 'number') h.append(make('span', 'amount', money(name)));
+    head.append(h);
+    return [head, ...group.map(storeCard)];
+  }));
   fitAll();
 }
 function fillArchive() {
