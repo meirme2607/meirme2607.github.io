@@ -78,6 +78,16 @@ details[open] summary::before{transform:rotate(-45deg)}
 .note ol{margin:.5rem 0 0;padding-inline-start:1.5rem}
 .note li{margin-top:.35rem}
 
+.sync{margin-top:2rem;text-align:center}
+.sync p{font-size:1rem;color:var(--soft);margin-top:.5rem}
+.storeHead{margin-bottom:.25rem;font-size:1.8rem;line-height:1.2}
+.lead{margin:.5rem 0 1.25rem}
+.or{margin:1.75rem 0 .75rem;padding-top:1.5rem;border-top:2px solid #c6d3e3}
+
+#find{margin-top:1.25rem}
+.shops{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+.shops button{min-height:2.9rem;padding:.3rem .9rem;border:2px solid var(--line);border-radius:.8rem;background:#fff}
+
 /* מסכים */
 dialog{border:0;padding:0;color:inherit;background:var(--bg)}
 dialog.page{width:100%;max-width:none;height:100%;max-height:none;margin:0;overflow-y:auto}
@@ -121,6 +131,7 @@ input[aria-invalid=true]{border-color:var(--bad)}
 .after b{color:var(--main)}
 
 #toast{position:fixed;inset:auto 1rem calc(env(safe-area-inset-bottom) + 6.6rem);max-width:32rem;margin:auto;padding:1rem;border-radius:1rem;background:var(--ink);color:#fff;text-align:center;font-weight:600}
+dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
 </style>
 </head>
 <body>
@@ -136,12 +147,45 @@ input[aria-invalid=true]{border-color:var(--bad)}
       <li>פותחים מהסמל החדש, ורק שם מכניסים קופונים.</li>
     </ol>
   </div>
+  <input id="find" type="search" placeholder="חיפוש חנות" aria-label="חיפוש חנות" autocomplete="off" hidden>
   <ul class="list" id="active"></ul>
+  <p class="empty" id="noFind" hidden>לא נמצאה חנות כזאת</p>
   <div class="empty" id="empty" hidden><strong>עוד אין כאן קופונים</strong>לוחצים על הכפתור למטה ומוסיפים את הראשון.</div>
   <details id="doneBox" hidden><summary></summary><ul class="list" id="done"></ul></details>
+  <div class="sync" id="syncBox" hidden><button class="btn quiet" id="openSync">סנכרון בין מכשירים</button><p id="syncState" role="status"></p></div>
 </main>
 <div class="bar"><button class="btn main" id="add">הוספת קופון</button></div>
 <div id="toast" role="status" hidden></div>
+
+<dialog class="page" id="store" aria-labelledby="sShop"><div class="in">
+  <button class="back" data-close>חזרה</button>
+  <h2 class="storeHead" id="sShop"></h2>
+  <p id="sTotal"></p>
+  <ul class="list" id="sList"></ul>
+  <div class="gap"><button class="btn main" id="sAdd">הוספת עוד קופון לחנות</button></div>
+</div></dialog>
+
+<dialog class="page" id="syncPage" aria-labelledby="yTitle"><div class="in">
+  <button class="back" data-close>חזרה</button>
+  <h2 class="storeHead" id="yTitle">סנכרון בין מכשירים</h2>
+  <div id="yOff">
+    <p class="lead">אותם קופונים בכל המכשירים. מה שמשנים באחד מתעדכן גם בשני.</p>
+    <button class="btn main" id="yStart">זה המכשיר הראשון: יצירת קוד</button>
+    <form id="yForm" class="or" novalidate>
+      <div class="field"><label for="yCode">יש לי קוד ממכשיר אחר</label>
+        <input id="yCode" dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="yErr">
+        <p class="err" id="yErr" role="alert"></p></div>
+      <button class="btn">חיבור עם הקוד</button>
+    </form>
+  </div>
+  <div id="yOn">
+    <p class="lead">מכניסים את הקוד הזה במכשיר השני, במסך הזה. מי שיש לו את הקוד רואה את כל הקופונים.</p>
+    <div class="sheet"><span>קוד הסנכרון</span><div class="code" style="margin:0;padding:0;border:0"><output id="yShow"></output></div>
+      <button class="btn quiet" id="yCopy">העתקת הקוד</button></div>
+    <div class="gap stack"><button class="btn quiet" id="yLink">העתקת קישור לדפדפן אחר</button>
+      <button class="btn bad" id="yStop">ניתוק המכשיר הזה</button></div>
+  </div>
+</div></dialog>
 
 <dialog class="page" id="view" aria-labelledby="vShop"><div class="in">
   <button class="back" data-close>חזרה</button>
@@ -158,7 +202,7 @@ input[aria-invalid=true]{border-color:var(--bad)}
     <button class="btn" id="useAll">שימוש מלא</button>
   </div>
   <div class="uses" id="vUses"><h2>שימושים קודמים</h2><ul></ul><button class="btn quiet" id="undo"></button></div>
-  <div class="gap"><button class="btn quiet" id="edit">עריכה או מחיקה</button></div>
+  <div class="gap stack"><button class="btn quiet" id="vAdd">הוספת עוד קופון לחנות</button><button class="btn quiet" id="edit">עריכה או מחיקה</button></div>
 </div></dialog>
 
 <dialog class="page" id="partPage" aria-labelledby="pTitle"><div class="in">
@@ -178,7 +222,8 @@ input[aria-invalid=true]{border-color:var(--bad)}
   <form id="editForm" novalidate>
     <h2 id="eTitle"></h2>
     <div class="field"><label for="eShop">שם החנות</label>
-      <input id="eShop" autocomplete="off" maxlength="60" aria-describedby="eShopErr"><p class="err" id="eShopErr" role="alert"></p></div>
+      <input id="eShop" autocomplete="off" maxlength="60" aria-describedby="eShopErr"><p class="err" id="eShopErr" role="alert"></p>
+      <div class="shops" id="eShops" role="group" aria-label="חנויות שכבר ברשימה"></div></div>
     <div class="field"><label for="eSum">כמה כסף יש בקופון?</label>
       <div class="sum"><input id="eSum" inputmode="decimal" autocomplete="off" aria-describedby="eSumErr"></div><p class="err" id="eSumErr" role="alert"></p></div>
     <div class="field"><label for="eDate">בתוקף עד <span>(לא חובה)</span></label>
@@ -186,6 +231,7 @@ input[aria-invalid=true]{border-color:var(--bad)}
     <div class="field"><label for="eCode">קוד הקופון <span>(לא חובה)</span></label>
       <input id="eCode" dir="ltr" style="text-align:right" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"></div>
     <div class="stack"><button class="btn main">שמירה</button>
+      <button class="btn" id="more" value="more">שמירה והוספת עוד אחד לאותה חנות</button>
       <button type="button" class="btn bad" id="del">מחיקת הקופון</button></div>
   </form>
 </div></dialog>
@@ -193,198 +239,6 @@ input[aria-invalid=true]{border-color:var(--bad)}
 <dialog class="ask" id="ask" aria-labelledby="askQ"><h2 id="askQ"></h2>
   <div class="stack"><button class="btn main" id="askYes"></button><button class="btn quiet" data-close>לא, חזרה</button></div></dialog>
 
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const KEY = 'coupons.v1';
-// כל הסכומים נשמרים באגורות שלמות.
-// קופון: {id, shop, left, until:'YYYY-MM-DD'|'', code, uses:[{at, sum}]}
-let coupons = [], current = null, onYes = null, toastTimer;
-
-function load() {
-  try {
-    localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test');
-    coupons = JSON.parse(localStorage.getItem(KEY) || '[]');
-  } catch { $('nosave').hidden = false; }
-}
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(coupons)); $('nosave').hidden = true; }
-  catch { $('nosave').hidden = false; }
-  render();
-}
-
-const money = a => '₪' + (a / 100).toLocaleString('en-US', { minimumFractionDigits: a % 100 ? 2 : 0, maximumFractionDigits: 2 });
-function parseMoney(text) {
-  let t = text.replace(/[₪\s\u200e\u200f]/g, '');
-  t = /,\d{1,2}$/.test(t) && !t.includes('.') ? t.replace(',', '.') : t.replace(/,(?=\d{3})/g, '');
-  if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(t)) return NaN;
-  return Math.round(parseFloat(t) * 100);
-}
-const showDate = d => `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
-function daysLeft(until) {
-  if (!until) return Infinity;
-  const [y, m, d] = until.split('-').map(Number), n = new Date();
-  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
-}
-function whenText(c) {
-  const n = daysLeft(c.until);
-  if (n === Infinity) return ['', ''];
-  const [y, m, d] = c.until.split('-').map(Number), date = `${d}.${m}.${y}`;
-  if (n < 0) return ['פג התוקף ב־' + date, 'over'];
-  if (n === 0) return ['בתוקף רק עד היום', 'soon'];
-  if (n === 1) return ['בתוקף עד מחר', 'soon'];
-  if (n <= 30) return [`נשארו ${n} ימים`, 'soon'];
-  return ['בתוקף עד ' + date, ''];
-}
-function make(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-function card(c) {
-  const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), left = make('span', 'left');
-  who.append(make('span', 'shop', c.shop));
-  if (c.left) {
-    const [t, k] = whenText(c);
-    if (t) who.append(make('span', 'when ' + k, t));
-    if (k === 'over') b.classList.add('expired');
-    left.append(make('small', '', 'נשאר'));
-  } else b.classList.add('done');
-  const m = money(c.left);
-  left.append(make('span', 'money' + (m.length > 6 ? ' long' : ''), c.left ? m : 'נגמר'));
-  b.append(who, left);
-  b.onclick = () => openView(c.id);
-  li.append(b);
-  return li;
-}
-function render() {
-  const live = coupons.filter(c => c.left > 0), done = coupons.filter(c => !c.left);
-  // קודם מה שפג בקרוב, ובסוף מה שכבר פג
-  const rank = c => { const n = daysLeft(c.until); return n < 0 ? 1e9 - n : Math.min(n, 1e8); };
-  live.sort((a, b) => rank(a) - rank(b) || a.shop.localeCompare(b.shop, 'he'));
-  done.sort((a, b) => (b.uses.at(-1)?.at || 0) - (a.uses.at(-1)?.at || 0));
-  $('active').replaceChildren(...live.map(card));
-  $('done').replaceChildren(...done.map(card));
-  $('empty').hidden = live.length > 0;
-  $('doneBox').hidden = !done.length;
-  $('doneBox').firstElementChild.textContent = `קופונים שנגמרו (${done.length})`;
-  const sum = live.filter(c => daysLeft(c.until) >= 0).reduce((s, c) => s + c.left, 0);
-  $('total').hidden = !live.length;
-  $('total').replaceChildren('נשאר לך בסך הכול ', make('b', 'money', money(sum)));
-}
-
-function openView(id) {
-  const c = current = coupons.find(x => x.id === id);
-  $('vShop').textContent = c.shop;
-  $('vLabel').textContent = c.left ? 'נשאר בקופון' : 'הקופון נגמר';
-  $('vLeft').textContent = money(c.left);
-  const [t, k] = c.left ? whenText(c) : ['', ''];
-  $('vWhen').textContent = t; $('vWhen').className = 'when ' + k; $('vWhen').hidden = !t;
-  $('vCodeBox').hidden = !c.code;
-  $('vCode').textContent = /^\d{7,}$/.test(c.code) ? c.code.replace(/(\d{4})(?=\d)/g, '$1 ') : c.code;
-  $('vActions').hidden = !c.left;
-  $('vUses').hidden = !c.uses.length;
-  $('vUses').querySelector('ul').replaceChildren(...[...c.uses].reverse().map(u => {
-    const li = make('li'); li.append(make('span', '', showDate(new Date(u.at))), make('b', 'money', money(u.sum))); return li;
-  }));
-  if (c.uses.length) $('undo').textContent = `טעות? החזרת \u2066${money(c.uses.at(-1).sum)}\u2069 לקופון`;
-  if (!$('view').open) $('view').showModal();
-  $('view').scrollTop = 0;
-}
-function use(sum) {
-  const c = current;
-  c.left -= sum; c.uses.push({ at: Date.now(), sum });
-  save(); closeAll();
-  toast(c.left ? `נשמר. ב${c.shop} נשארו \u2066${money(c.left)}\u2069` : `נשמר. הקופון של ${c.shop} נגמר`);
-}
-function ask(q, yes, fn) { $('askQ').textContent = q; $('askYes').textContent = yes; onYes = fn; $('ask').showModal(); }
-const closeAll = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
-function toast(t) {
-  $('toast').textContent = t; $('toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5000);
-}
-function fail(input, err, text) {
-  $(err).textContent = text;
-  $(input).setAttribute('aria-invalid', !!text);
-  return !!text;
-}
-
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
-$('askYes').onclick = () => { $('ask').close(); onYes(); };
-$('useAll').onclick = () => ask(`השתמשת בכל ה־\u2066${money(current.left)}\u2069 של ${current.shop}?`, 'כן, השתמשתי בהכול', () => use(current.left));
-$('undo').onclick = () => {
-  const u = current.uses.at(-1);
-  ask(`להחזיר \u2066${money(u.sum)}\u2069 לקופון?`, 'כן, להחזיר', () => {
-    current.uses.pop(); current.left += u.sum; save(); openView(current.id);
-  });
-};
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(current.code); $('copy').textContent = 'הקוד הועתק'; }
-  catch { $('copy').textContent = 'לא הצלחנו להעתיק'; }
-  setTimeout(() => $('copy').textContent = 'העתקת הקוד', 2500);
-};
-
-$('usePart').onclick = () => {
-  $('pTitle').replaceChildren(current.shop + ': נשארו ', make('span', 'money', money(current.left)));
-  $('pSum').value = ''; $('pAfter').textContent = ''; fail('pSum', 'pErr', '');
-  $('partPage').showModal(); $('pSum').focus();
-};
-$('pSum').oninput = () => {
-  const s = parseMoney($('pSum').value), ok = s > 0 && s <= current.left;
-  fail('pSum', 'pErr', s > current.left ? 'זה יותר ממה שנשאר בקופון' : '');
-  $('pAfter').replaceChildren(...(ok ? ['אחרי זה יישארו ', make('b', 'money', money(current.left - s))] : []));
-};
-$('partForm').onsubmit = e => {
-  e.preventDefault();
-  const s = parseMoney($('pSum').value);
-  if (fail('pSum', 'pErr', !(s > 0) ? 'צריך לכתוב סכום, למשל 50' : s > current.left ? 'זה יותר ממה שנשאר בקופון' : '')) return $('pSum').focus();
-  use(s);
-};
-
-function openEdit(c) {
-  current = c;
-  $('eTitle').textContent = c ? 'עריכת הקופון' : 'קופון חדש';
-  $('eShop').value = c?.shop || '';
-  $('eSum').value = c ? c.left / 100 : '';
-  $('eDate').value = c?.until || '';
-  $('eCode').value = c?.code || '';
-  $('del').hidden = !c;
-  $('eSum').closest('.field').hidden = !!c && !c.left;
-  dateLook(); fail('eShop', 'eShopErr', ''); fail('eSum', 'eSumErr', '');
-  $('editPage').showModal(); $('editPage').scrollTop = 0;
-  if (!c) $('eShop').focus();
-}
-const dateLook = () => $('eDate').parentElement.classList.toggle('none', !$('eDate').value);
-$('eDate').oninput = $('eDate').onchange = dateLook;
-$('add').onclick = () => openEdit(null);
-$('edit').onclick = () => openEdit(current);
-$('editForm').onsubmit = e => {
-  e.preventDefault();
-  const shop = $('eShop').value.trim(), usedUp = current && !current.left;
-  const left = usedUp ? 0 : parseMoney($('eSum').value);
-  const badShop = fail('eShop', 'eShopErr', shop ? '' : 'צריך לכתוב את שם החנות');
-  const badSum = fail('eSum', 'eSumErr', usedUp || left > 0 ? '' : 'צריך לכתוב סכום, למשל 100');
-  if (badShop || badSum) return $(badShop ? 'eShop' : 'eSum').focus();
-  const data = { shop, left, until: $('eDate').value, code: $('eCode').value.trim() };
-  if (current) Object.assign(current, data);
-  else coupons.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uses: [], ...data });
-  save(); closeAll(); toast('הקופון נשמר');
-  navigator.storage?.persist?.().catch(() => {});
-};
-$('del').onclick = () => ask(`למחוק את הקופון של ${current.shop}? אי אפשר לבטל מחיקה.`, 'כן, למחוק', () => {
-  coupons = coupons.filter(c => c !== current); save(); closeAll(); toast('הקופון נמחק');
-});
-
-// טקסט ענק בהגדרות הטלפון: מגדילים, אבל לא עד שהמסך נשבר
-const root = document.documentElement;
-function capText() { root.style.fontSize = ''; if (parseFloat(getComputedStyle(root).fontSize) > 25) root.style.fontSize = '25px'; }
-const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-$('install').hidden = !(/iPhone|iPad/.test(navigator.userAgent) && !standalone);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { capText(); render(); } });
-capText(); load(); render();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-</script>
+<script src="app.js"></script>
 </body>
 </html>

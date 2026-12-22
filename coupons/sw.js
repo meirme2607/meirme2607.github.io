@@ -1,6 +1,6 @@
 // בכל שינוי באפליקציה מעלים את מספר הגרסה, והטלפון יוריד את החדשה.
-const CACHE = 'coupons-1';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'font-he.woff2', 'font-la.woff2',
+const CACHE = 'coupons-2';
+const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'font-he.woff2', 'font-la.woff2',
   'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE)
     .then(c => c.match(e.request, { ignoreSearch: true }))
     .then(hit => hit || fetch(e.request)));

@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "l": {
+      "$id": {
+        ".read": "$id.length === 32",
+        ".write": "$id.length === 32 && newData.exists()",
+        ".validate": "newData.hasChildren(['v', 'd']) && newData.child('v').val() === (data.exists() ? data.child('v').val() + 1 : 1)",
+        "v": { ".validate": "newData.isNumber()" },
+        "d": { ".validate": "newData.isString() && newData.val().length < 500000" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
