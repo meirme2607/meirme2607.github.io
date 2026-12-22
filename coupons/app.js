@@ -5,7 +5,7 @@ const DB = '';
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync';
 // כל הסכומים נשמרים באגורות שלמות.
-// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', code, mod, del, uses:[{id, at, sum, off}]}
+// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', kind:'code'|'link'|'card', code, link, cvv, mod, del, uses:[{id, at, sum, off}]}
 // היתרה היא base פחות השימושים, כך ששימושים משני מכשירים מצטרפים ולא דורסים זה את זה.
 let coupons = [], currentId = null, storeKey = null, onYes = null, toastTimer;
 
@@ -72,15 +72,58 @@ function make(tag, cls, text) {
   return e;
 }
 
-function card(title, count, first, sum, onclick) {
+const kindOf = c => c.kind || 'code';
+const digits = t => /^\d[\d\s-]*$/.test(t) ? t.replace(/[\s-]/g, '') : t;
+const showNum = t => /^\d{7,}$/.test(digits(t)) ? digits(t).replace(/(\d{4})(?=\d)/g, '$1 ') : t;
+// הקישור הראשון בתוך טקסט, גם אם הודבקה הודעה שלמה
+function findLink(text) {
+  const m = text.match(/https?:\/\/[^\s<>"]+/i) || text.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"]*)?/i);
+  if (!m) return '';
+  try {
+    const u = new URL((/^https?:/i.test(m[0]) ? '' : 'https://') + m[0].replace(/[.,;:!?)\]]+$/, ''));
+    return /^https?:$/.test(u.protocol) ? u.href : '';
+  } catch { return ''; }
+}
+const expText = until => until ? until.slice(5, 7) + '/' + until.slice(2, 4) : '';
+// תוקף של כרטיס נגמר בסוף החודש. undefined = לא תקין
+function expDate(text) {
+  if (!text.trim()) return '';
+  const m = text.trim().match(/^(0?[1-9]|1[0-2])\s*\/?\s*(\d{2})$/);
+  if (!m) return undefined;
+  const y = 2000 + +m[2], mo = +m[1];
+  return `${y}-${String(mo).padStart(2, '0')}-${new Date(y, mo, 0).getDate()}`;
+}
+// מקטין טקסט עד שהוא נכנס בשורה אחת; ארוך מדי נשבר לשורות
+function fit(el, max, min) {
+  if (!el.clientWidth) return;
+  el.style.whiteSpace = 'nowrap';
+  const range = document.createRange(); range.selectNodeContents(el);
+  let size = max;
+  const over = () => { el.style.fontSize = size + 'rem'; return range.getBoundingClientRect().width > el.clientWidth - 1; };
+  while (over() && size > min) size = Math.max(min, size * .97);
+  if (over()) el.style.whiteSpace = 'normal';
+}
+function fitAll() {
+  const least = 14 / parseFloat(getComputedStyle(root).fontSize);
+  fit($('vCode'), 1.9, least); fit($('yShow'), 1.9, least);
+  document.querySelectorAll('#sList .num, #iList .num').forEach(e => fit(e, 1.3, least));
+}
+
+// אותו מספר או אותו קישור, גם אם נכתבו עם רווחים או מקפים אחרים
+const sameKey = c => !c.code ? findLink(c.link || '') : (c.code || '').replace(/[\s-]/g, '').toLowerCase();
+const twinOf = (data, id) => sameKey(data) && coupons.find(c => !c.del && c.id !== id && sameKey(c) === sameKey(data));
+const isTwin = c => live().some(x => x.id !== c.id && sameKey(c) && sameKey(x) === sameKey(c));
+
+function card(title, count, first, sum, onclick, num) {
   const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), stub = make('span', 'left');
-  who.append(make('span', 'shop', title));
+  who.append(make('span', num ? 'shop num' : 'shop', title));
   if (count > 1) who.append(make('span', 'when', `${count} קופונים`));
   if (sum) {
     const [t, k] = whenText(first);
     if (t) who.append(make('span', 'when ' + k, count > 1 && k === 'soon' ? 'הקרוב: ' + t : t));
     if (k === 'over') b.classList.add('expired');
     stub.append(make('small', '', count > 1 ? 'נשאר ביחד' : 'נשאר'));
+    if (count > 1 ? inStore(keyOf(first.shop)).some(isTwin) : isTwin(first)) who.append(make('span', 'when over', 'מופיע פעמיים'));
   } else b.classList.add('done');
   const m = money(sum);
   stub.append(make('span', 'money' + (m.length > 6 ? ' long' : ''), sum ? m : 'נגמר'));
@@ -123,9 +166,10 @@ function fillStore() {
   if (!list.length) return $('store').close();
   $('sShop').textContent = list[0].shop;
   $('sTotal').replaceChildren(list.length > 1 ? `${list.length} קופונים, נשאר ביחד ` : 'נשאר ', make('b', 'money', money(total(list))));
-  $('sList').replaceChildren(...list.map(c => card(c.code ? `קוד \u2066…${c.code.slice(-4)}\u2069` : 'קופון', 1, c, left(c), () => openView(c.id))));
+  $('sList').replaceChildren(...list.map(c => card(c.code ? showNum(c.code) : c.link ? 'קישור' : 'קופון', 1, c, left(c), () => openView(c.id), !!c.code)));
+  fitAll();
 }
-function openStore(key) { storeKey = key; fillStore(); $('store').showModal(); $('store').scrollTop = 0; }
+function openStore(key) { storeKey = key; $('store').showModal(); fillStore(); $('store').scrollTop = 0; }
 
 function fillView() {
   const c = cur(), n = left(c), uses = liveUses(c);
@@ -134,8 +178,17 @@ function fillView() {
   $('vLeft').textContent = money(n);
   const [t, k] = n ? whenText(c) : ['', ''];
   $('vWhen').textContent = t; $('vWhen').className = 'when ' + k; $('vWhen').hidden = !t;
-  $('vCodeBox').hidden = !c.code;
-  $('vCode').textContent = /^\d{7,}$/.test(c.code) ? c.code.replace(/(\d{4})(?=\d)/g, '$1 ') : c.code;
+  const kind = kindOf(c), link = findLink(c.link || ''), exp = kind === 'card' ? expText(c.until) : '', cvv = kind === 'card' ? c.cvv : '';
+  $('vCodeBox').hidden = !(c.code || link || exp || cvv);
+  $('vCodeLabel').textContent = !c.code ? 'קופון בקישור' : kind === 'card' ? 'מספר הכרטיס' : 'קוד הקופון';
+  $('vCodeLabel').hidden = !link && !c.code;
+  $('vCode').hidden = !c.code;
+  $('vPair').hidden = !(exp || cvv); $('vExpBox').hidden = !exp; $('vCvvBox').hidden = !cvv;
+  $('vExp').textContent = exp; $('vCvv').textContent = cvv || '';
+  $('vOpen').hidden = !link; if (link) $('vOpen').href = link; else $('vOpen').removeAttribute('href');
+  $('copy').hidden = !(link || c.code);
+  $('copy').textContent = $('copy').dataset.label = !c.code ? 'העתקת הקישור' : kind === 'card' ? 'העתקת המספר' : 'העתקת הקוד';
+  $('vCode').textContent = showNum(c.code || ''); fitAll();
   $('vActions').hidden = !n;
   $('vUses').hidden = !uses.length;
   $('vUses').querySelector('ul').replaceChildren(...uses.slice().reverse().map(u => {
@@ -143,7 +196,7 @@ function fillView() {
   }));
   if (uses.length) $('undo').textContent = `טעות? החזרת ${inText(uses.at(-1).sum)} לקופון`;
 }
-function openView(id) { currentId = id; fillView(); $('view').showModal(); $('view').scrollTop = 0; }
+function openView(id) { currentId = id; $('view').showModal(); fillView(); $('view').scrollTop = 0; }
 
 function closeAll(except) { document.querySelectorAll('dialog[open]').forEach(d => d.id !== except && d.close()); }
 function toast(t) {
@@ -159,10 +212,10 @@ function fail(input, err, text) {
   return !!text;
 }
 async function copy(button, text) {
-  const was = button.dataset.label ||= button.textContent;
+  button.dataset.label ||= button.textContent;
   try { await navigator.clipboard.writeText(text); button.textContent = 'הועתק'; }
   catch { button.textContent = 'לא הצלחנו להעתיק'; }
-  setTimeout(() => button.textContent = was, 2500);
+  setTimeout(() => button.textContent = button.dataset.label, 2500);
 }
 
 function use(sum) {
@@ -181,7 +234,7 @@ $('undo').onclick = () => {
     if (now) { now.off = true; save(); $('view').scrollTop = 0; }
   });
 };
-$('copy').onclick = () => copy($('copy'), cur().code);
+$('copy').onclick = () => copy($('copy'), !cur().code ? findLink(cur().link) : digits(cur().code));
 
 function fillPart() {
   $('pTitle').replaceChildren(cur().shop + ': נשארו ', make('span', 'money', money(left(cur()))));
@@ -203,14 +256,39 @@ $('partForm').onsubmit = e => {
   use(s);
 };
 
-function openEdit(c, shop = '') {
+const pickedKind = () => document.querySelector('#eKinds input:checked').value;
+function setKind(k) {
+  document.querySelector(`#eKinds input[value=${k}]`).checked = true;
+  $('fCode').hidden = k === 'link'; $('fLink').hidden = k !== 'link';
+  $('fCard').hidden = k !== 'card'; $('fDate').hidden = k === 'card';
+  $('eCodeLabel').textContent = k === 'card' ? 'מספר הכרטיס' : 'קוד הקופון';
+  $('eCode').inputMode = k === 'card' ? 'numeric' : 'text';
+}
+$('eKinds').onchange = () => setKind(pickedKind());
+// הודבק קישור בשדה של המספר: עוברים לבד לסוג ״קישור״
+$('eCode').oninput = () => {
+  if (!/https?:\/\//i.test($('eCode').value)) return;
+  $('eLink').value = findLink($('eCode').value); $('eCode').value = ''; setKind('link'); $('eLink').focus();
+};
+$('eExp').oninput = e => {
+  const d = $('eExp').value.replace(/\D/g, '').slice(0, 4);
+  if (!e.inputType?.startsWith('delete')) $('eExp').value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+  fail('eExp', 'eExpErr', '');
+};
+$('eCvv').oninput = () => { $('eCvv').value = $('eCvv').value.replace(/\D/g, ''); };
+
+function openEdit(c, shop = '', kind = 'code') {
   currentId = c ? c.id : null;
   $('eTitle').textContent = c ? 'עריכת הקופון' : 'קופון חדש';
   $('eShop').value = c?.shop || shop;
   $('eSum').value = c ? left(c) / 100 : '';
   $('eDate').value = c?.until || '';
   $('eCode').value = c?.code || '';
-  $('del').hidden = !c; $('more').hidden = !!c;
+  $('eLink').value = c?.link || '';
+  $('eExp').value = c && kindOf(c) === 'card' ? expText(c.until) : '';
+  $('eCvv').value = c?.cvv || '';
+  setKind(c ? kindOf(c) : kind); fail('eLink', 'eLinkErr', ''); fail('eExp', 'eExpErr', '');
+  $('del').hidden = !c; $('more').hidden = $('openImport').hidden = !!c;
   $('eSum').closest('.field').hidden = !!c && !left(c);
   const shops = c || shop ? [] : [...new Map(live().reverse().map(x => [keyOf(x.shop), x.shop])).values()].reverse().slice(0, 6);
   $('eShops').hidden = !shops.length;
@@ -236,22 +314,118 @@ $('editForm').onsubmit = e => {
   const sum = usedUp ? 0 : parseMoney($('eSum').value);
   const badShop = fail('eShop', 'eShopErr', shop ? '' : 'צריך לכתוב את שם החנות');
   const badSum = fail('eSum', 'eSumErr', usedUp || sum > 0 ? '' : 'צריך לכתוב סכום, למשל 100');
-  if (badShop || badSum) return $(badShop ? 'eShop' : 'eSum').focus();
-  const data = { shop, until: $('eDate').value, code: $('eCode').value.trim() };
+  const kind = pickedKind(), url = kind === 'link' ? findLink($('eLink').value) : '';
+  const until = kind === 'card' ? expDate($('eExp').value) : $('eDate').value;
+  const badLink = fail('eLink', 'eLinkErr', kind === 'link' && !url ? 'לא מצאנו כאן קישור. צריך להדביק אותו מההודעה' : '');
+  const badExp = fail('eExp', 'eExpErr', until === undefined ? 'צריך לכתוב חודש ושנה, למשל 08/27' : '');
+  const bad = badShop ? 'eShop' : badSum ? 'eSum' : badLink ? 'eLink' : badExp ? 'eExp' : '';
+  if (bad) return $(bad).focus();
+  const data = { shop, until, kind, link: kind === 'link' ? url : c?.link || '', code: kind === 'link' ? '' : $('eCode').value.trim(), cvv: kind === 'card' ? $('eCvv').value : '' };
+  const twin = twinOf(data, c?.id), more = e.submitter?.value === 'more';
+  const keep = () => keepCoupon(c && cur(), data, sum, more);
+  if (!twin || (c && sameKey(c) === sameKey(data))) return keep();
+  ask(`${kind === 'link' ? 'הקישור' : 'המספר'} הזה כבר ברשימה: ${twin.shop}, ${left(twin) ? 'נשאר ' + inText(left(twin)) : 'קופון שנגמר'}. לשמור עוד אחד?`, 'כן, לשמור בכל זאת', keep);
+};
+function keepCoupon(c, data, sum, more) {
+  const { shop, until, kind } = data, usedUp = c && !left(c);
   if (c) { Object.assign(c, data); if (!usedUp) c.base = sum + used(c); touch(c); }
   else { const n = { id: newId(), base: sum, uses: [], ...data }; touch(n); coupons.push(n); }
   navigator.storage?.persist?.().catch(() => {});
-  if (e.submitter?.value === 'more') {
-    save(); openEdit(null, shop); $('eDate').value = data.until; dateLook();
+  if (more) {
+    save(); openEdit(null, shop, kind); if (kind !== 'card') $('eDate').value = until; dateLook();
     return toast(`נשמר. עכשיו הקופון הבא של ${shop}`);
   }
   closeAll('store'); save(); toast('הקופון נשמר');
-};
+}
 $('del').onclick = () => ask(`למחוק את הקופון של ${cur().shop}? אי אפשר לבטל מחיקה.`, 'כן, למחוק', () => {
   const c = cur();
-  if (c) { Object.assign(c, { del: true, shop: '', code: '', until: '', base: 0, uses: [] }); touch(c); }
+  if (c) { Object.assign(c, { del: true, shop: '', code: '', link: '', cvv: '', until: '', base: 0, uses: [] }); touch(c); }
   closeAll('store'); save(); toast('הקופון נמחק');
 });
+
+/* ---------- קופונים מתוך הודעה ---------- */
+let found = [];
+function importStep(n) { $('iStep1').hidden = n !== 1; $('iStep2').hidden = n !== 2; $('importPage').scrollTop = 0; }
+function openImport(text = '') {
+  $('iText').value = text; fail('iText', 'iErr', ''); importStep(1);
+  if (!$('importPage').open) $('importPage').showModal();
+  if (text) readMessage();
+}
+function readMessage() {
+  const text = $('iText').value;
+  if (!text.trim()) return fail('iText', 'iErr', 'קודם מדביקים כאן את ההודעה');
+  const { items, said } = parseMessage(text, [...new Set(live().map(c => c.shop))]);
+  if (!items.length) return fail('iText', 'iErr', 'לא מצאנו קופון בהודעה הזאת. אפשר לחזור ולהוסיף אותו ידנית');
+  fail('iText', 'iErr', '');
+  found = items.map((it, i) => {
+    const twin = twinOf(it) || items.slice(0, i).some(x => sameKey(it) && sameKey(x) === sameKey(it));
+    return { ...it, twin: !!twin, on: !twin };
+  });
+  const n = found.length;
+  $('iSummary').textContent = (n === 1 ? 'מצאנו קופון אחד.' : `מצאנו ${n} קופונים.`) +
+    (said && said !== n ? ` בהודעה כתוב שיש ${said}, אז כדאי לבדוק מולה.` : '') + ' כדאי לבדוק שהפרטים נכונים לפני ששומרים.';
+  $('iList').replaceChildren(...found.map(foundCard));
+  countFound(); importStep(2); fitAll();
+}
+function foundCard(it, i) {
+  const li = make('li'), h = make('h3', '', `קופון ${i + 1}`), body = make('div', 'body'), b = make('button', 'btn quiet');
+  if (it.twin) h.append(make('span', 'when over', 'כבר ברשימה'));
+  const field = (id, label, value, attrs) => {
+    const f = make('div', 'field'), l = make('label', '', label), input = make('input'), err = make('p', 'err');
+    input.id = id + i; l.htmlFor = input.id; input.value = value; err.id = input.id + 'Err'; err.setAttribute('role', 'alert');
+    input.autocomplete = 'off'; input.setAttribute('aria-describedby', err.id);
+    for (const k in attrs) input.setAttribute(k, attrs[k]);
+    if (id === 'iSum') { const w = make('div', 'sum'); w.append(input); f.append(l, w, err); } else f.append(l, input, err);
+    return f;
+  };
+  const facts = make('div', 'facts'), exp = whenText(it)[0];
+  if (it.code) facts.append(make('span', 'num', showNum(it.code)));
+  if (it.link) { const u = make('span', '', 'קישור: '); u.append(make('b', '', new URL(it.link).hostname)); facts.append(u); }
+  const more = [it.cvv && 'CVV / קוד סודי: ' + it.cvv, exp || 'בלי תוקף'].filter(Boolean).join(' · ');
+  facts.append(make('div', '', more));
+  body.append(facts, field('iShop', 'שם החנות', it.shop, { maxlength: 60 }), field('iSum', 'כמה כסף יש בקופון?', it.sum ? it.sum / 100 : '', { inputmode: 'decimal' }));
+  b.type = 'button';
+  const look = () => { li.classList.toggle('off', !it.on); b.textContent = it.on ? 'לא להוסיף את זה' : 'להוסיף גם את זה'; };
+  b.onclick = () => { it.on = !it.on; look(); countFound(); fitAll(); };
+  look(); li.append(h, body, b);
+  return li;
+}
+function countFound() {
+  const n = found.filter(x => x.on).length;
+  $('iSave').disabled = !n;
+  $('iSave').textContent = !n ? 'לא נבחרו קופונים' : n === 1 ? 'הוספת קופון אחד' : `הוספת ${n} קופונים`;
+}
+$('openImport').onclick = () => { $('editPage').close(); openImport(); };
+$('iBack').onclick = () => $('iStep2').hidden ? $('importPage').close() : importStep(1);
+$('iRead').onclick = readMessage;
+$('iPaste').onclick = async () => {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch {}
+  if (!t.trim()) { fail('iText', 'iErr', 'לא הצלחנו להדביק. לוחצים לחיצה ארוכה בתיבה ובוחרים ״הדבקה״'); return $('iText').focus(); }
+  $('iText').value = t; readMessage();
+};
+$('iStep2').onsubmit = e => {
+  e.preventDefault();
+  let bad = null;
+  const add = [];
+  found.forEach((it, i) => {
+    if (!it.on) return;
+    const shop = $('iShop' + i).value.trim(), sum = parseMoney($('iSum' + i).value);
+    if (fail('iShop' + i, `iShop${i}Err`, shop ? '' : 'צריך לכתוב את שם החנות')) bad ||= $('iShop' + i);
+    if (fail('iSum' + i, `iSum${i}Err`, sum > 0 ? '' : 'צריך לכתוב סכום, למשל 100')) bad ||= $('iSum' + i);
+    const c = { id: newId(), shop, base: sum, uses: [], until: it.until, kind: it.kind, code: it.code, link: it.link, cvv: it.cvv };
+    touch(c); add.push(c);
+  });
+  if (bad) return bad.focus();
+  coupons.push(...add); closeAll('store'); save();
+  toast(add.length === 1 ? 'הקופון נשמר' : `נשמרו ${add.length} קופונים`);
+  navigator.storage?.persist?.().catch(() => {});
+};
+// הודבקה הודעה עם כמה קופונים בשדה רגיל: עוברים לבד למסך הזיהוי
+for (const id of ['eCode', 'eLink', 'eShop']) $(id).onpaste = e => {
+  const t = e.clipboardData?.getData('text') || '';
+  if (cur() || parseMessage(t).items.length < 2) return;
+  e.preventDefault(); $('editPage').close(); openImport(t);
+};
 
 /* ---------- סנכרון ----------
    כל הרשימה נשמרת בענן כגוש אחד מוצפן. מקוד הסנכרון נגזרים גם המקום בענן וגם מפתח
@@ -282,7 +456,7 @@ async function unseal(l, data) {
 }
 
 const tidy = list => list.map(c => ({
-  id: c.id, shop: c.shop, base: c.base, until: c.until || '', code: c.code || '', mod: c.mod, del: !!c.del,
+  id: c.id, shop: c.shop, base: c.base, until: c.until || '', kind: kindOf(c), code: c.code || '', link: c.link || '', cvv: c.cvv || '', mod: c.mod, del: !!c.del,
   uses: c.uses.map(u => ({ id: u.id, at: u.at, sum: u.sum, off: !!u.off })).sort((a, b) => a.id < b.id ? -1 : 1),
 })).sort((a, b) => a.id < b.id ? -1 : 1);
 function merge(a, b) {
@@ -301,7 +475,7 @@ function merge(a, b) {
 }
 
 async function getRemote(l) {
-  const res = await fetch(l.url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  const res = await fetch(l.url, { cache: 'no-store', signal: AbortSignal.timeout?.(15000) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
@@ -312,7 +486,7 @@ async function exchange(l) {
     const before = JSON.stringify(tidy(coupons)), merged = merge(coupons, theirs), text = JSON.stringify(merged);
     if (text !== before) { coupons = merged; store(); render(); }
     if (remote && text === JSON.stringify(tidy(theirs))) return;
-    const res = await fetch(l.url, { method: 'PUT', body: JSON.stringify({ v: (remote?.v || 0) + 1, d: await seal(l, text) }), signal: AbortSignal.timeout(15000) });
+    const res = await fetch(l.url, { method: 'PUT', body: JSON.stringify({ v: (remote?.v || 0) + 1, d: await seal(l, text) }), signal: AbortSignal.timeout?.(15000) });
     if (res.ok) return;
     if (res.status !== 401) throw new Error('HTTP ' + res.status);
     // מכשיר אחר כתב בינתיים: קוראים שוב, ממזגים ומנסים שוב
@@ -345,7 +519,7 @@ function setLink(l) {
   try { l ? localStorage.setItem(SYNC_KEY, l.code) : localStorage.removeItem(SYNC_KEY); } catch {}
   $('syncState').textContent = l ? 'מסתנכרן…' : '';
   $('yOff').hidden = !!l; $('yOn').hidden = !l;
-  $('yShow').textContent = l ? showCode(l.code) : '';
+  $('yShow').textContent = l ? showCode(l.code) : ''; fitAll();
   listen();
   return sync();
 }
@@ -360,7 +534,7 @@ async function join(code) {
     return '';
   } catch { return 'אין חיבור כרגע. כדאי לנסות שוב בעוד רגע'; }
 }
-$('openSync').onclick = () => { fail('yCode', 'yErr', ''); $('yCode').value = ''; $('syncPage').showModal(); };
+$('openSync').onclick = () => { fail('yCode', 'yErr', ''); $('yCode').value = ''; $('syncPage').showModal(); fitAll(); };
 $('yStart').onclick = async () => {
   $('yStart').disabled = true;
   await setLink(await derive([...crypto.getRandomValues(new Uint8Array(16))].map(b => ABC[b % 32]).join('')));
@@ -402,6 +576,7 @@ document.addEventListener('visibilitychange', () => {
   capText(); render(); sync(); worker?.update().catch(() => {});
 });
 capText(); load(); render(); startSync();
+addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const had = navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => worker = r, () => {});

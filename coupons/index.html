@@ -49,7 +49,7 @@ h1{font-size:1.8rem;font-weight:700;line-height:1.2}
 .bar>*{max-width:32rem;margin:auto}
 
 /* הקופון: ספח היתרה מופרד בקו ניקוב */
-.list{list-style:none;margin:1.25rem 0 0;padding:0;display:grid;gap:.9rem}
+.list{list-style:none;margin:1.25rem 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.9rem}
 .coupon{--stub:42%;display:flex;width:100%;padding:0;border:0;text-align:start;background:var(--card);border-radius:1.1rem;min-height:6.5rem;
   -webkit-mask:radial-gradient(circle .6rem at calc(var(--stub) - 1.5px) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle .6rem at calc(var(--stub) - 1.5px) 100%,#0000 97%,#000) bottom/100% 51% no-repeat;
   mask:radial-gradient(circle .6rem at calc(var(--stub) - 1.5px) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle .6rem at calc(var(--stub) - 1.5px) 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
@@ -131,6 +131,35 @@ input[aria-invalid=true]{border-color:var(--bad)}
 .after b{color:var(--main)}
 
 #toast{position:fixed;inset:auto 1rem calc(env(safe-area-inset-bottom) + 6.6rem);max-width:32rem;margin:auto;padding:1rem;border-radius:1rem;background:var(--ink);color:#fff;text-align:center;font-weight:600}
+textarea{display:block;width:100%;min-height:9rem;padding:.8rem .9rem;border:2px solid var(--line);border-radius:.9rem;background:#fff;font:inherit;color:inherit;resize:vertical}
+textarea:focus{outline:4px solid #2463eb}
+.found{list-style:none;margin:1rem 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.found li{background:#fff;border-radius:1.1rem;padding:1rem}
+.found h3{margin:0 0 .6rem;font-size:1.25rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.found .field{margin-bottom:.8rem}
+.found .facts{margin:0 0 .9rem;color:var(--soft)}
+.found .facts b{color:var(--ink);font-weight:600}
+.found .facts .num{font-size:1.1rem;color:var(--ink);font-weight:600}
+.found .off{background:#f1f5fa}
+.found .off .body{display:none}
+a.btn{text-decoration:none;text-align:center}
+.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap;display:block;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+#sList .coupon{--stub:34%}
+#sList .money{font-size:min(1.5rem,6.6vw)}
+#sList .money.long{font-size:min(1.1rem,4.7vw)}
+.pair{display:flex;justify-content:center;gap:2rem;margin:0 0 .9rem}
+.pair b{display:block;direction:ltr;font-size:1.6rem;font-variant-numeric:tabular-nums}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;border:0;padding:0;margin:0 0 1.25rem;min-width:0}
+.kinds legend{font-weight:600;margin-bottom:.35rem;padding:0}
+.kinds label{position:relative;margin:0;font-weight:600}
+.kinds input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;margin:0;cursor:pointer}
+.kinds i{display:flex;align-items:center;justify-content:center;font-style:normal;min-height:3.4rem;border:2px solid var(--line);border-radius:.9rem;background:#fff;padding:.3rem;text-align:center}
+.kinds label>i{color:var(--ink)}
+.kinds input:checked+i{background:var(--ink);border-color:var(--ink);color:#fff}
+.kinds input:focus-visible+i{outline:4px solid #2463eb;outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:end}
+.two input,#eLink,#eCode{direction:ltr;text-align:right}
+.hint{font-size:1rem;color:var(--soft);margin-top:.35rem}
 dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
 </style>
 </head>
@@ -165,6 +194,24 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
   <div class="gap"><button class="btn main" id="sAdd">הוספת עוד קופון לחנות</button></div>
 </div></dialog>
 
+<dialog class="page" id="importPage" aria-labelledby="iTitle"><div class="in">
+  <button class="back" id="iBack">חזרה</button>
+  <h2 class="storeHead" id="iTitle">קופונים מתוך הודעה</h2>
+  <div id="iStep1">
+    <p class="lead">מעתיקים את כל ההודעה ומדביקים כאן. גם אם יש בה כמה קופונים.</p>
+    <button class="btn main" id="iPaste">הדבקת ההודעה</button>
+    <div class="or field"><label for="iText">או מדביקים ידנית כאן</label>
+      <textarea id="iText" autocomplete="off" spellcheck="false" aria-describedby="iErr"></textarea>
+      <p class="err" id="iErr" role="alert"></p></div>
+    <button class="btn" id="iRead">חיפוש קופונים בהודעה</button>
+  </div>
+  <form id="iStep2" novalidate>
+    <p class="lead" id="iSummary"></p>
+    <ul class="found" id="iList"></ul>
+    <button class="btn main" id="iSave"></button>
+  </form>
+</div></dialog>
+
 <dialog class="page" id="syncPage" aria-labelledby="yTitle"><div class="in">
   <button class="back" data-close>חזרה</button>
   <h2 class="storeHead" id="yTitle">סנכרון בין מכשירים</h2>
@@ -194,8 +241,10 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
     <span id="vLabel"></span>
     <span class="big money" id="vLeft"></span>
     <span class="when" id="vWhen"></span>
-    <div class="code" id="vCodeBox"><span>קוד הקופון</span><output id="vCode"></output>
-      <button class="btn quiet" id="copy">העתקת הקוד</button></div>
+    <div class="code" id="vCodeBox"><span id="vCodeLabel"></span><output id="vCode"></output>
+      <div class="pair" id="vPair"><span id="vExpBox">תוקף<b id="vExp"></b></span><span id="vCvvBox">CVV / קוד סודי<b id="vCvv"></b></span></div>
+      <div class="stack"><a class="btn main" id="vOpen" target="_blank" rel="noopener noreferrer">פתיחת הקופון</a>
+      <button class="btn quiet" id="copy"></button></div></div>
   </div>
   <div class="stack" id="vActions">
     <button class="btn main" id="usePart">שימוש חלקי</button>
@@ -221,15 +270,27 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
   <button class="back" data-close>חזרה</button>
   <form id="editForm" novalidate>
     <h2 id="eTitle"></h2>
+    <button type="button" class="btn quiet" id="openImport" style="margin-bottom:1.25rem">יש לי הודעה עם קופונים</button>
     <div class="field"><label for="eShop">שם החנות</label>
       <input id="eShop" autocomplete="off" maxlength="60" aria-describedby="eShopErr"><p class="err" id="eShopErr" role="alert"></p>
       <div class="shops" id="eShops" role="group" aria-label="חנויות שכבר ברשימה"></div></div>
     <div class="field"><label for="eSum">כמה כסף יש בקופון?</label>
       <div class="sum"><input id="eSum" inputmode="decimal" autocomplete="off" aria-describedby="eSumErr"></div><p class="err" id="eSumErr" role="alert"></p></div>
-    <div class="field"><label for="eDate">בתוקף עד <span>(לא חובה)</span></label>
+    <fieldset class="kinds" id="eKinds"><legend>מה קיבלת?</legend>
+      <label><input type="radio" name="kind" value="code"><i>מספר</i></label>
+      <label><input type="radio" name="kind" value="link"><i>קישור</i></label>
+      <label><input type="radio" name="kind" value="card"><i>כרטיס</i></label></fieldset>
+    <div class="field" id="fCode"><label for="eCode"><b id="eCodeLabel"></b> <span>(לא חובה)</span></label>
+      <input id="eCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="300"></div>
+    <div class="field" id="fLink"><label for="eLink">הקישור לקופון</label>
+      <input id="eLink" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="eLinkErr">
+      <p class="hint">אפשר להדביק את כל ההודעה, והקישור יימצא לבד.</p><p class="err" id="eLinkErr" role="alert"></p></div>
+    <div class="field" id="fCard"><div class="two">
+      <div><label for="eExp">תוקף</label><input id="eExp" inputmode="numeric" placeholder="MM/YY" maxlength="5" autocomplete="off" aria-describedby="eExpErr"></div>
+      <div><label for="eCvv">CVV / קוד סודי</label><input id="eCvv" inputmode="numeric" maxlength="8" autocomplete="off"></div></div>
+      <p class="err" id="eExpErr" role="alert"></p><p class="hint">לכרטיס מתנה נטען. לא לשמור כאן כרטיס אשראי רגיל.</p></div>
+    <div class="field" id="fDate"><label for="eDate">בתוקף עד <span>(לא חובה)</span></label>
       <div class="date none"><input id="eDate" type="date"></div></div>
-    <div class="field"><label for="eCode">קוד הקופון <span>(לא חובה)</span></label>
-      <input id="eCode" dir="ltr" style="text-align:right" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"></div>
     <div class="stack"><button class="btn main">שמירה</button>
       <button class="btn" id="more" value="more">שמירה והוספת עוד אחד לאותה חנות</button>
       <button type="button" class="btn bad" id="del">מחיקת הקופון</button></div>
@@ -239,6 +300,7 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + .6rem) 1rem auto}
 <dialog class="ask" id="ask" aria-labelledby="askQ"><h2 id="askQ"></h2>
   <div class="stack"><button class="btn main" id="askYes"></button><button class="btn quiet" data-close>לא, חזרה</button></div></dialog>
 
+<script src="parse.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
