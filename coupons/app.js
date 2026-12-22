@@ -2,6 +2,8 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
+const VERSION = 7; // זהה למספר שב־sw.js
+
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync';
 // כל הסכומים נשמרים באגורות שלמות.
@@ -93,7 +95,8 @@ function cleanField(input) {
 }
 const kindOf = c => c.kind || 'code';
 const digits = t => /^\d[\d\s-]*$/.test(t) ? t.replace(/[\s-]/g, '') : t;
-const showNum = t => /^\d{7,}$/.test(digits(t)) ? digits(t).replace(/(\d{4})(?=\d)/g, '$1 ') : t;
+// קבוצות של 4, בלי להשאיר ספרה או שתיים לבד בסוף
+const showNum = t => /^\d{7,}$/.test(digits(t)) ? digits(t).replace(/(\d{4})(?=\d{3})/g, '$1 ') : t;
 // הקישור הראשון בתוך טקסט, גם אם הודבקה הודעה שלמה
 function findLink(text) {
   const m = text.match(/https?:\/\/[^\s<>"]+/i) || text.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"]*)?/i);
@@ -408,6 +411,7 @@ function foundCard(it, i) {
   const facts = make('div', 'facts'), exp = whenText(it)[0];
   if (it.code) facts.append(make('span', 'num', showNum(it.code)));
   if (it.link) { const u = make('span', '', 'קישור: '); u.append(make('b', '', new URL(it.link).hostname)); facts.append(u); }
+  if (it.near) facts.append(make('p', 'err', `ליד המספר היו עוד ספרות: \u2066${it.near}\u2069. כדאי להשוות להודעה`));
   const more = [it.cvv && 'CVV / קוד סודי: ' + it.cvv, exp || 'בלי תוקף'].filter(Boolean).join(' · ');
   facts.append(make('div', '', more));
   body.append(facts, field('iShop', 'שם החנות', it.shop, { maxlength: 60 }), field('iSum', 'כמה כסף יש בקופון?', it.sum ? it.sum / 100 : '', { inputmode: 'decimal' }));
@@ -596,17 +600,19 @@ const root = document.documentElement;
 function capText() { root.style.fontSize = ''; if (parseFloat(getComputedStyle(root).fontSize) > 25) root.style.fontSize = '25px'; }
 const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 $('install').hidden = !(/iPhone|iPad/.test(navigator.userAgent) && !standalone);
-let worker = null;
+let worker = null, stale = false;
+$('ver').textContent = 'גרסה ' + VERSION;
+// גרסה חדשה הותקנה: נטענת מיד, או בחזרה הבאה לאפליקציה אם באמצע הקלדה
+function refresh() { if (stale && !['editPage', 'importPage', 'partPage', 'syncPage', 'ask'].some(d => $(d).open)) location.reload(); }
 document.addEventListener('visibilitychange', () => {
   listen();
   if (document.hidden) return;
-  capText(); render(); sync(); worker?.update().catch(() => {});
+  refresh(); capText(); render(); sync(); worker?.update().catch(() => {});
 });
 capText(); load(); render(); startSync();
 addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const had = navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => worker = r, () => {});
-  // גרסה חדשה הותקנה: נטענת מיד, אם לא באמצע משהו
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !document.querySelector('dialog[open]')) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { stale = true; refresh(); } });
 }

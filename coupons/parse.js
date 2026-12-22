@@ -64,19 +64,26 @@ function parseMessage(raw, myShops = []) {
   const names = new Set(known.map(plain));
   const LABEL = /קוד|שובר|ברקוד|קופון|כרטיס|תו |code|voucher|coupon|card/i;
   const NOTCODE = /הזמנה|טלפון|נייד|טל['.:]|ח\.?פ|עוסק|ת\.?ז|לקוח|עסקה|קבלה|וואטסאפ|whatsapp|שירות/i;
-  const addCode = (m, v, at = m.index) => {
+  const addCode = (m, v, at = m.index, near = '') => {
     const label = before(at, 22), d = v.replace(/[\s-]/g, '');
     if (NOTCODE.test(label)) return;
     if (!LABEL.test(label) && /^(0[57]\d{8}|0[23489]\d{7}|972\d{8,9}|1[78]00\d{6})$/.test(d)) return;
-    codes.push({ at, v: /^\d+$/.test(d) ? d : v });
+    codes.push({ at, near, v: /^\d+$/.test(d) ? d : v });
   };
-  scan(/\b\d{4}(?:[ -]\d{4})+(?:[ -]\d{1,3})?\b/g, m => {
-    const g = m[0].split(/[ -]/);
-    if (g.length >= 8 && g.length % 4 === 0) for (let i = 0; i < g.length; i += 4) addCode(m, g.slice(i, i + 4).join(''), m.index + i * 5);
-    else addCode(m, m[0]);
+  // רצף ספרות שלם, גם בקבוצות לא שוות ובכמה רווחים. אף פעם לא לוקחים רק חלק ממנו בלי לומר
+  scan(/\d+(?:(?: {1,3}| ?- ?)\d+)*/g, m => {
+    if (/[A-Za-z]-?$/.test(text.slice(0, m.index)) || /^-?[A-Za-z]/.test(text.slice(m.index + m[0].length))) return false;
+    const g = [...m[0].matchAll(/\d+/g)].map(x => ({ d: x[0], at: m.index + x.index }));
+    const long = g.filter(x => x.d.length >= 8), all = g.map(x => x.d).join('');
+    if (all.length < 8) return false;
+    if (g.length === 1 || (/-/.test(m[0]) && long.length < 2)) return addCode(m, all);
+    if (long.length) {
+      const near = g.filter(x => x.d.length >= 3 && x.d.length < 8).map(x => x.d).join(' ');
+      long.forEach((x, i) => addCode(m, x.d, x.at, i === long.length - 1 ? near : ''));
+    } else if (g.length >= 8 && g.length % 4 === 0 && g.every(x => x.d.length === 4)) {
+      for (let i = 0; i < g.length; i += 4) addCode(m, g.slice(i, i + 4).map(x => x.d).join(''), g[i].at);
+    } else addCode(m, all);
   });
-  scan(/\b\d{8,30}\b(?![-\w])/g, m => /[A-Za-z]-?$/.test(text.slice(0, m.index)) ? false : addCode(m, m[0]));
-  scan(/\b\d{2,6}(?:-\d{2,7})+\b/g, m => m[0].replace(/-/g, '').length < 8 ? false : addCode(m, m[0]));
   scan(/(?:קוד|שובר|ברקוד|קופון|כרטיס|code|voucher|coupon)[^\n\dA-Za-z\u0001]{0,22}?[\s:#-]\s*([A-Za-z0-9][A-Za-z0-9-]{3,29})(?![A-Za-z0-9-])/gi, m => {
     const v = m[1];
     if (names.has(plain(v)) || !(/\d/.test(v) || /^[A-Z-]{4,}$/.test(v))) return false;
@@ -108,9 +115,9 @@ function parseMessage(raw, myShops = []) {
 
   // כל קוד או קישור הוא קופון. קוד וקישור לכל קופון מתחברים; קישור כללי אחד לכמה קודים נזרק
   let items;
-  if (C.length && C.length === L.length) items = C.map((c, i) => ({ at: Math.min(c.at, L[i].at), code: c.v, link: L[i].v }));
-  else if (C.length > 1 && L.length === 1) items = C.map(c => ({ at: c.at, code: c.v }));
-  else items = [...C.map(c => ({ at: c.at, code: c.v })), ...L.map(l => ({ at: l.at, link: l.v }))].sort(byPlace);
+  if (C.length && C.length === L.length) items = C.map((c, i) => ({ at: Math.min(c.at, L[i].at), code: c.v, near: c.near, link: L[i].v }));
+  else if (C.length > 1 && L.length === 1) items = C.map(c => ({ at: c.at, code: c.v, near: c.near }));
+  else items = [...C.map(c => ({ at: c.at, code: c.v, near: c.near })), ...L.map(l => ({ at: l.at, link: l.v }))].sort(byPlace);
   if (!items.length) items = sums.filter(s => !s.all).map(s => ({ at: s.at }));
   const n = items.length;
 
@@ -139,7 +146,7 @@ function parseMessage(raw, myShops = []) {
   return {
     said,
     items: items.map(i => ({
-      shop: i.shop || '', sum: i.sum || 0, until: i.until || '', code: i.code || '', link: i.link || '', cvv: i.code && i.cvv || '',
+      shop: i.shop || '', sum: i.sum || 0, until: i.until || '', code: i.code || '', link: i.link || '', cvv: i.code && i.cvv || '', near: i.near || '',
       kind: i.code ? (i.cvv || (i.card && /^\d{14,19}$/.test(i.code)) ? 'card' : 'code') : i.link ? 'link' : 'code',
     })),
   };
