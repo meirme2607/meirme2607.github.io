@@ -1,3 +1,7 @@
+@font-face{font-family:Ruhl;font-weight:500;font-display:swap;src:url(font-rh-500.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Ruhl;font-weight:500;font-display:swap;src:url(font-rl-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:Ruhl;font-weight:700;font-display:swap;src:url(font-rh-700.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Ruhl;font-weight:700;font-display:swap;src:url(font-rl-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 @font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(font-he-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
 @font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(font-la-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 @font-face{font-family:Plex;font-weight:500;font-display:swap;src:url(font-he-500.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
@@ -45,16 +49,17 @@ main{padding-top:calc(env(safe-area-inset-top) + .5rem);padding-bottom:calc(env(
 #total{font-size:min(3rem,14vw);font-weight:700;line-height:1.15;letter-spacing:-.02em}
 
 .list{display:grid;grid-template-columns:minmax(0,1fr);gap:calc(.6rem*var(--k));margin-top:1.1rem}
-.coupon{display:flex;align-items:center;gap:calc(.75rem*var(--k));width:100%;text-align:start;background:var(--card);border-radius:calc(1rem*var(--k));padding:calc(.8rem*var(--k)) calc(.9rem*var(--k))}
+.coupon{display:flex;flex-wrap:wrap;align-items:center;gap:calc(.75rem*var(--k));width:100%;text-align:start;background:var(--card);border-radius:calc(1rem*var(--k));padding:calc(.8rem*var(--k)) calc(.9rem*var(--k))}
 /* מסגרת דקה סביב כל קופון במסך החנות */
 #sList .coupon{border:1px solid var(--frame)}
 .mono{display:grid;place-items:center;flex:none;width:calc(2.5rem*var(--k));height:calc(2.5rem*var(--k));border-radius:calc(.7rem*var(--k));color:#fff;font-size:calc(1.15rem*var(--k));font-weight:600}
-.who{flex:1;min-width:0;display:block}
+/* כשאין מקום לשניהם, הסכום יורד לשורה משלו */
+.who{flex:1 1 9.4rem;min-width:0;display:block}
 .shop{display:block;font-size:calc(1.08rem*var(--k));font-weight:600;line-height:1.25}
 .num{direction:ltr;unicode-bidi:isolate;display:block;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sub{display:block;font-size:max(12px,calc(.88rem*var(--k)));color:var(--soft);margin-top:.1rem}
 .soon{color:var(--warn);font-weight:600}.over{color:var(--bad);font-weight:600}
-.coupon .money{flex:none;font-size:calc(1.15rem*var(--k));font-weight:600}
+.coupon .money{flex:none;margin-inline-start:auto;font-size:calc(1.15rem*var(--k));font-weight:600}
 .coupon.dim .money,.coupon.dim .shop{color:var(--soft)}
 .coupon.dim .mono{filter:grayscale(1);opacity:.6}
 
@@ -200,3 +205,82 @@ output{display:block;direction:ltr;font-size:1.7rem;font-weight:600;line-height:
 
 #toast{position:fixed;z-index:5;inset:auto 1rem calc(env(safe-area-inset-bottom) + 5.2rem);width:fit-content;max-width:calc(100% - 2rem);margin:auto;padding:.75rem 1.2rem;border-radius:1.6rem;background:#2c2c2e;color:#fff;text-align:center;font-weight:500;box-shadow:0 8px 24px #0004}
 dialog #toast{inset:calc(env(safe-area-inset-top) + 3.6rem) 1rem auto}
+
+/* ---------- עיצוב ״תלוש״ ---------- */
+:root[data-look=ticket]{--bg:#dfe5f3;--card:#fff;--ink:#2c3857;--soft:#55607c;--sep:#d5dbe8;--fill:#e9edf6;
+  --tint:#465a8f;--tint-fill:#5067a0;--tint-soft:#e6ebf7;--frame:#465a8f40;--glass:#dfe5f3e0;--warn:#8a4a12;--bad:#b03a34;
+  --next:#f8e5cd;--next-ink:#4d3718;}
+@media (prefers-color-scheme:dark){:root[data-look=ticket]{--bg:#161c2b;--card:#232b3f;--ink:#eef1f8;--soft:#aeb7cc;--sep:#39435c;--fill:#303a52;
+  --tint:#a9bbe8;--tint-fill:#5067a0;--tint-soft:#2d3957;--frame:#a9bbe84d;--glass:#161c2be0;--warn:#f2bd85;--bad:#ff8f88;
+  --next:#4b3f30;--next-ink:#f8e5cd;}}
+:root[data-look=ticket] :is(#total,.big,.shop:not(.num),.ticket h2,.coupon .money,#sTotal b,.navbar h2){font-family:Ruhl,Plex,serif;font-weight:700}
+:root[data-look=ticket] :is(#total,.big){font-weight:500;letter-spacing:0}
+:root[data-look=ticket] :is(.shop:not(.num),.coupon .money){font-size:calc(1.3rem*var(--k))}
+:root[data-look=ticket] .master{padding:0 0 .3rem;color:var(--ink);background:none;box-shadow:none}
+:root[data-look=ticket] #total{font-size:min(3.9rem,17vw);line-height:1.1}
+:root[data-look=ticket] .mono{display:none}
+:root[data-look=ticket] main{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding-bottom:0}
+:root[data-look=ticket] .sheet{flex:1;margin:1.3rem -1rem 0;padding:.5rem 1.2rem calc(env(safe-area-inset-bottom) + 7rem);border-radius:1.7rem 1.7rem 0 0;background:var(--card)}
+:root[data-look=ticket] .bar{max-width:36rem;margin:auto;background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-look=ticket] .sheet .list{gap:0;margin-top:0}
+:root[data-look=ticket] .sheet #find{margin:.7rem 0 .3rem}
+:root[data-look=ticket] .sheet .coupon{border-radius:0;padding-inline:0;background:none}
+:root[data-look=ticket] .sheet li+li .coupon{border-top:1px solid var(--sep)}
+:root[data-look=ticket] .sheet .coupon:active{opacity:.6}
+:root[data-look=ticket] .sheet .group{border-top:1px solid var(--sep);border-radius:0}
+:root[data-look=ticket] .sheet .row{padding-inline:0}
+:root[data-look=ticket] .sheet .group>.row::before{inset-inline:0}
+:root[data-look=ticket] .round,:root[data-look=ticket] :is(dialog .in) .btn.tint{background:var(--card)}
+:is(:root[data-look=ticket],:root[data-look=wallet]) #sList .money{font-size:min(calc(1.15rem*var(--k)),1.35rem,4.9vw)}
+/* תלוש קטן: קו קיפול ושני חצאי עיגול לפני הסכום */
+:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .coupon{flex-wrap:nowrap;border:1px solid var(--frame);--pad:calc(.95rem*var(--k));padding-block:var(--pad)}
+:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .money{position:relative;align-self:stretch;display:grid;place-items:center;margin-block:calc(-1*var(--pad));min-width:calc(4.9rem*var(--k));padding-right:calc(.75rem*var(--k));border-right:2px dashed var(--sep)}
+:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .money::before,:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .money::after{content:"";position:absolute;right:calc(-.5rem - 1px);width:1rem;height:1rem;border:1px solid var(--frame);border-radius:50%;background:var(--bg)}
+:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .money::before{top:calc(-.5rem - 1px);clip-path:inset(50% 0 0)}
+:root[data-look=ticket] :is(#next,#sList,#aList,#sizeDemo) .money::after{bottom:calc(-.5rem - 1px);clip-path:inset(0 0 50%)}
+#next{display:none}
+:root[data-look=ticket] #next:not([hidden]){display:grid}
+:root[data-look=ticket] #next .coupon{--sep:color-mix(in srgb,var(--next-ink) 40%,transparent);--frame:transparent;background:var(--next);color:var(--next-ink)}
+:root[data-look=ticket] #next :is(.sub,.soon){color:inherit;font-weight:600}
+
+/* ---------- עיצוב ״ארנק״ ---------- */
+:root[data-look=wallet]{--bg:#f7f7fa;--card:#fff;--ink:#26304a;--soft:#5b6378;--sep:#dcdfe7;--fill:#e9ebf1;
+  --tint:#43587f;--tint-fill:#4d638d;--tint-soft:#e3e8f2;--frame:#26304a2e;--glass:#f7f7fae0;--warn:#7d3f0c;--bad:#a5302b;--gray:#e6e7ec;}
+:root[data-look=wallet] [data-c="0"]{--c:#d0ddee}:root[data-look=wallet] [data-c="1"]{--c:#efdfcb}:root[data-look=wallet] [data-c="2"]{--c:#ded7ec}:root[data-look=wallet] [data-c="3"]{--c:#f3dacb}:root[data-look=wallet] [data-c="4"]{--c:#f0e6c0}:root[data-look=wallet] [data-c="5"]{--c:#d9dcf3}
+@media (prefers-color-scheme:dark){:root[data-look=wallet]{--bg:#101218;--card:#1f232d;--ink:#f1f3f8;--soft:#b2b8c6;--sep:#383e4c;--fill:#2b303c;
+  --tint:#aabde0;--tint-fill:#4d638d;--tint-soft:#29334a;--frame:#ffffff33;--glass:#101218e0;--warn:#ffcf9b;--bad:#ffaaa4;--gray:#292d38;}
+:root[data-look=wallet] [data-c="0"]{--c:#33445c}:root[data-look=wallet] [data-c="1"]{--c:#54473a}:root[data-look=wallet] [data-c="2"]{--c:#474060}:root[data-look=wallet] [data-c="3"]{--c:#5a4439}:root[data-look=wallet] [data-c="4"]{--c:#504a34}:root[data-look=wallet] [data-c="5"]{--c:#3f456b}}
+:root[data-look=wallet] .master{padding:0;color:var(--ink);background:none;box-shadow:none}
+:root[data-look=wallet] #total{font-size:min(3.6rem,16vw);line-height:1.15}
+:root[data-look=wallet] .round{background:var(--fill)}
+:root[data-look=wallet] .mono{display:none}
+:root[data-look=wallet] .coupon{background:var(--c);border:1px solid var(--frame);border-radius:1.3rem;padding:calc(.95rem*var(--k)) 1.15rem}
+:root[data-look=wallet] .coupon .sub{color:color-mix(in srgb,var(--ink) 82%,transparent)}
+:root[data-look=wallet] .coupon.dim{background:var(--gray)}
+:root[data-look=wallet] .coupon:active{opacity:.8}
+:root[data-look=wallet] .coupon .shop:not(.num){font-size:calc(1.2rem*var(--k))}
+:root[data-look=wallet] .coupon .money{font-size:calc(1.3rem*var(--k));font-weight:700}
+/* כרטיסים מונחים זה על זה */
+:root[data-look=wallet] #active{gap:0}
+:root[data-look=wallet] #active li+li{margin-top:-1.5rem}
+:root[data-look=wallet] #active .coupon{padding-bottom:calc(.95rem*var(--k) + 1.5rem);box-shadow:0 -5px 14px -8px #26304a59}
+:root[data-look=wallet] #active li:last-child .coupon{padding-bottom:calc(.95rem*var(--k) + .8rem)}
+:root[data-look=wallet] #active .coupon:active{opacity:1}
+:root[data-look=wallet] .ticket{background:var(--c);border:1px solid var(--frame);border-radius:1.6rem;padding:1.5rem 1rem 1rem}
+:root[data-look=wallet] .ticket>:is(.cap,.when:not(.soon,.over)){color:color-mix(in srgb,var(--ink) 82%,transparent)}
+:root[data-look=wallet] .code{padding:1rem .8rem .8rem;border:0;border-radius:1.1rem;background:var(--card)}
+:root[data-look=wallet] .code::before,:root[data-look=wallet] .code::after{content:none}
+:root[data-look=wallet] .code.first{padding:1rem .8rem .8rem}
+
+:is(:root[data-look=ticket],:root[data-look=wallet]) .top:has(.synced:empty){margin-bottom:-2.75rem}
+:is(:root[data-look=ticket],:root[data-look=wallet]) .top:has(.synced:empty)+.master h1{line-height:2.75rem}
+:is(:root[data-look=ticket],:root[data-look=wallet]) .master{pointer-events:none}
+
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.looks label{position:relative;display:grid;justify-items:center;gap:.45rem;text-align:center}
+.looks input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.looks svg{width:100%;max-width:6rem;height:auto;border-radius:.8rem;box-shadow:0 0 0 1px var(--sep);fill:none;stroke:none}
+.looks i{font-style:normal;font-size:.95rem}
+.looks input:checked~svg{box-shadow:0 0 0 3px var(--tint)}
+.looks input:checked~i{font-weight:600;color:var(--tint)}
+.looks input:focus-visible~svg{outline:3px solid #0a84ff;outline-offset:4px}

@@ -1,8 +1,9 @@
 // בכל שינוי באפליקציה מעלים את מספר הגרסה, והטלפון יוריד את החדשה.
-const CACHE = 'coupons-11';
-const FILES = ['./', 'index.html', 'app.js', 'parse.js', 'manifest.webmanifest', 'style.css',
+const CACHE = 'coupons-12';
+const FILES = ['./', 'index.html', 'app.js', 'look.js', 'parse.js', 'manifest.webmanifest', 'style.css',
   'font-he-400.woff2', 'font-he-500.woff2', 'font-he-600.woff2', 'font-he-700.woff2',
   'font-la-400.woff2', 'font-la-500.woff2', 'font-la-600.woff2', 'font-la-700.woff2',
+  'font-rh-500.woff2', 'font-rh-700.woff2', 'font-rl-500.woff2', 'font-rl-700.woff2',
   'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

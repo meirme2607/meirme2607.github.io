@@ -2,7 +2,7 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 11; // זהה למספר שב־sw.js
+const VERSION = 12; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
@@ -154,8 +154,20 @@ const sameKey = c => !c.code ? findLink(c.link || '') : (c.code || '').replace(/
 const twinOf = (data, id) => sameKey(data) && coupons.find(c => !gone(c) && c.id !== id && sameKey(c) === sameKey(data));
 const isTwin = c => live().some(x => x.id !== c.id && sameKey(c) && sameKey(x) === sameKey(c));
 
-const COLORS = ['#0a5fb4', '#1e7a3c', '#8a4b08', '#6b3fa0', '#46566e', '#0b7285'];
-const colorOf = shop => COLORS[[...keyOf(shop)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) % COLORS.length];
+const COLORS = ['#0a5fb4', '#4f5bb0', '#8a4b08', '#6b3fa0', '#46566e', '#34759c'];
+const hue = shop => [...keyOf(shop)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) % COLORS.length;
+const colorOf = shop => COLORS[hue(shop)];
+// צבע הכרטיס בעיצוב ״ארנק״ (‎--c ב־style.css). חנויות שונות מקבלות צבעים שונים, עד שהצבעים נגמרים
+let tones = new Map();
+const toneOf = shop => tones.get(keyOf(shop)) ?? hue(shop);
+function setTones(shops) {
+  tones = new Map(); const n = COLORS.length, times = Array(n).fill(0);
+  for (const k of shops.map(keyOf).sort()) {
+    let c = hue(k); const least = Math.min(...times);
+    while (times[c] > least) c = (c + 1) % n;
+    times[c]++; tones.set(k, c);
+  }
+}
 // מלבן ברשימה. {title, num, mono, list, onclick}
 function card({ title, num, mono, list, onclick }) {
   const li = make('li'), b = make('button', 'coupon'), who = make('span', 'who'), sum = total(list), first = list[0];
@@ -171,6 +183,7 @@ function card({ title, num, mono, list, onclick }) {
   parts.forEach((p, i) => { if (i) sub.append(' · '); sub.append(p); });
   if (parts.length) who.append(sub);
   b.append(who, make('span', 'money', money(sum)));
+  b.dataset.c = toneOf(first.shop);
   b.onclick = onclick;
   li.append(b);
   return li;
@@ -190,6 +203,15 @@ function render() {
   const want = $('find').hidden ? '' : keyOf($('find').value);
   const shown = [...groups].filter(([k]) => k.includes(want));
   $('noFind').hidden = !all.length || shown.length > 0;
+  setTones([...groups.values()].map(g => g[0].shop));
+  // בעיצוב ״תלוש״: מה שיפוג ראשון מופיע למעלה
+  const next = all.find(c => whenText(c)[1] === 'soon');
+  $('next').hidden = !next;
+  if (next) {
+    const li = card({ title: next.shop, list: [next], onclick: () => openView(next.id) });
+    li.querySelector('.sub').prepend('כדאי לנצל · ');
+    $('next').replaceChildren(li);
+  } else $('next').replaceChildren();
   $('active').replaceChildren(...shown.map(([k, g]) =>
     card({ title: g[0].shop, mono: true, list: g, onclick: () => g.length > 1 ? openStore(k) : openView(g[0].id) })));
   $('done').replaceChildren(...done.map(shopCard));
@@ -271,7 +293,7 @@ function openStore(key) { storeKey = key; show('store'); fillStore(); $('store')
 
 function fillView() {
   const c = cur(), n = left(c), uses = liveUses(c);
-  $('vShop').textContent = c.shop;
+  $('vShop').textContent = c.shop; $('vTicket').dataset.c = toneOf(c.shop);
   $('vLeft').textContent = money(n);
   const [t, k] = n ? whenText(c) : ['', ''];
   $('vWhen').textContent = t; $('vWhen').className = 'when ' + k; $('vWhen').hidden = !t;
@@ -693,8 +715,10 @@ const SCALES = [.72, .86, 1, 1.2, 1.45];
 function scale() { return SCALES[prefs.size] || 1; }
 function applySize() { document.documentElement.style.setProperty('--k', scale()); fitAll(); }
 $('size').oninput = () => { setPref('size', +$('size').value); applySize(); };
+$('looks').onchange = e => { setPref('look', setLook(e.target.value)); fitAll(); };
 function backupNote() { $('lastBackup').textContent = prefs.backupAt ? 'גיבוי אחרון: ' + showDate(new Date(prefs.backupAt)) : 'עוד לא נשמר גיבוי.'; }
 $('openSettings').onclick = () => {
+  $('looks').querySelector(`[value=${document.documentElement.dataset.look}]`).checked = true;
   $('size').value = prefs.size ?? 2;
   const demo = { id: '', shop: 'חנות לדוגמה', base: 15000, uses: [], until: '' };
   $('sizeDemo').replaceChildren(card({ title: demo.shop, mono: true, list: [demo], onclick: null }));

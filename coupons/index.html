@@ -17,6 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script src="look.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -51,6 +52,8 @@
       <li>פותחים מהסמל החדש, ורק שם מכניסים קופונים.</li>
     </ol>
   </div>
+  <ul class="list" id="next" hidden></ul>
+  <div class="sheet">
   <input id="find" type="search" placeholder="חיפוש חנות" aria-label="חיפוש חנות" autocomplete="off" hidden>
   <ul class="list" id="active"></ul>
   <p class="empty" id="noFind" hidden>לא נמצאה חנות כזאת</p>
@@ -61,6 +64,7 @@
   </section>
   <div class="group" id="archiveBox" hidden><button class="row nav" id="openArchive"><svg><use href="#i-box"/></svg><span>ארכיון</span><i id="archiveCount"></i></button>
     <button class="row nav" id="openTrash"><svg><use href="#i-bin"/></svg><span>נמחקו לאחרונה</span><i id="trashCount"></i></button></div>
+  </div>
 </main>
 <div class="bar"><button class="btn main" id="add"><svg><use href="#i-plus"/></svg>הוספת קופון</button></div>
 <div id="toast" role="status" hidden></div>
@@ -68,6 +72,12 @@
 <dialog class="page" id="settings" aria-labelledby="gTitle">
   <div class="navbar"><span></span><h2 id="gTitle">הגדרות</h2><button class="back" data-close>חזרה<svg><use href="#i-back"/></svg></button></div>
   <div class="in">
+    <h3 id="lookTitle">עיצוב</h3>
+    <div class="group pad looks" id="looks" role="radiogroup" aria-labelledby="lookTitle">
+      <label><input type="radio" name="look" value="classic"><svg viewBox="0 0 60 84" aria-hidden="true"><rect width="60" height="84" fill="#f2f2f7"/><rect x="6" y="10" width="48" height="22" rx="5" fill="#1b2a49"/><rect x="20" y="18" width="20" height="6" rx="2" fill="#fff"/><rect x="6" y="37" width="48" height="11" rx="3" fill="#fff"/><rect x="46" y="40" width="5" height="5" rx="1.5" fill="#0a5fb4"/><rect x="10" y="41" width="10" height="3" rx="1" fill="#8b8b93"/><rect x="6" y="51" width="48" height="11" rx="3" fill="#fff"/><rect x="46" y="54" width="5" height="5" rx="1.5" fill="#0a5fb4"/><rect x="10" y="55" width="10" height="3" rx="1" fill="#8b8b93"/><rect x="6" y="65" width="48" height="11" rx="3" fill="#fff"/><rect x="46" y="68" width="5" height="5" rx="1.5" fill="#0a5fb4"/><rect x="10" y="69" width="10" height="3" rx="1" fill="#8b8b93"/></svg><i>קלאסי</i></label>
+      <label><input type="radio" name="look" value="ticket"><svg viewBox="0 0 60 84" aria-hidden="true"><rect width="60" height="84" fill="#dfe5f3"/><rect x="18" y="10" width="24" height="8" rx="2" fill="#2c3857"/><rect x="6" y="24" width="48" height="15" rx="3" fill="#f8e5cd"/><path d="M22 25v13" stroke="#a98a63" stroke-dasharray="2 2"/><path d="M0 52a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v32H0z" fill="#fff"/><rect x="34" y="54" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="54" width="9" height="3" rx="1" fill="#2c3857"/><rect x="34" y="64" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="64" width="9" height="3" rx="1" fill="#2c3857"/><rect x="34" y="74" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="74" width="9" height="3" rx="1" fill="#2c3857"/></svg><i>תלוש</i></label>
+      <label><input type="radio" name="look" value="wallet"><svg viewBox="0 0 60 84" aria-hidden="true"><rect width="60" height="84" fill="#f7f7fa"/><rect x="18" y="10" width="24" height="8" rx="2" fill="#26304a"/><rect x="6" y="24" width="48" height="30" rx="5" fill="#d0ddee"/><rect x="32" y="28" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="28" width="8" height="3" rx="1" fill="#26304a"/><rect x="6" y="35" width="48" height="30" rx="5" fill="#efdfcb"/><rect x="32" y="39" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="39" width="8" height="3" rx="1" fill="#26304a"/><rect x="6" y="46" width="48" height="30" rx="5" fill="#ded7ec"/><rect x="32" y="50" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="50" width="8" height="3" rx="1" fill="#26304a"/></svg><i>ארנק</i></label>
+    </div>
     <h3>גודל המלבנים</h3>
     <div class="group pad">
       <div class="slider"><span class="small" aria-hidden="true">א</span><input type="range" id="size" min="0" max="4" step="1" aria-label="גודל המלבנים"><span class="large" aria-hidden="true">א</span></div>
@@ -125,7 +135,7 @@
       <button role="menuitem" id="del" class="red">מחיקה<svg><use href="#i-bin"/></svg></button>
     </div></div>
   <div class="in">
-    <div class="ticket">
+    <div class="ticket" id="vTicket">
       <h2 id="vShop"></h2>
       <span class="cap" id="vLabel">יתרה</span>
       <span class="big money" id="vLeft"></span>
