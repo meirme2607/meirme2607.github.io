@@ -27,6 +27,10 @@ html{-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;font-size:1.2rem;line-height:1.4;overflow-wrap:anywhere}
 h1,h2,p{margin:0}
+/* כדי שהעתקה לא תגרור איתה כיתובים של המסך */
+body{-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+dialog:focus,dialog:focus-visible{outline:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}

@@ -25,6 +25,10 @@ function load() {
       id: c.id, shop: c.shop, base: c.left + c.uses.reduce((s, u) => s + u.sum, 0), until: c.until, code: c.code, mod: 1,
       uses: c.uses.map((u, i) => ({ id: 'v1-' + i, at: u.at, sum: u.sum })),
     }));
+    // קודים שנשמרו יחד עם כיתובים של מסך ההוספה
+    let fixed = false;
+    for (const c of coupons) if (/שמירה|לא חובה/.test(c.code || '') && onlyCode(c.code) !== c.code) { c.code = onlyCode(c.code); touch(c); fixed = true; }
+    if (fixed) store();
   } catch { $('nosave').hidden = false; }
 }
 function store() {
@@ -72,6 +76,15 @@ function make(tag, cls, text) {
   return e;
 }
 
+// הפוקוס הולך למסך עצמו, אחרת האייפון מצייר מסגרת סביב ״חזרה״
+function show(id) { const d = $(id); d.tabIndex = -1; d.showModal(); d.focus({ preventScroll: true }); }
+// הודבק טקסט שלם במקום קוד: מוציאים ממנו רק את הקוד. קוד רגיל לא משתנה
+function onlyCode(text) {
+  const t = text.trim();
+  if (!/[א-ת]/.test(t) || !/\s/.test(t)) return t;
+  const found = (t.match(/[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*/g) || []).filter(x => /\d/.test(x) && x.length >= 6);
+  return found.sort((a, b) => b.length - a.length)[0] || t;
+}
 const kindOf = c => c.kind || 'code';
 const digits = t => /^\d[\d\s-]*$/.test(t) ? t.replace(/[\s-]/g, '') : t;
 const showNum = t => /^\d{7,}$/.test(digits(t)) ? digits(t).replace(/(\d{4})(?=\d)/g, '$1 ') : t;
@@ -101,7 +114,7 @@ function fit(el, max, min) {
   let size = max;
   const over = () => { el.style.fontSize = size + 'rem'; return range.getBoundingClientRect().width > el.clientWidth - 1; };
   while (over() && size > min) size = Math.max(min, size * .97);
-  if (over()) el.style.whiteSpace = 'normal';
+  if (over()) { el.style.whiteSpace = 'normal'; el.style.fontSize = '1.3rem'; }
 }
 function fitAll() {
   const least = 14 / parseFloat(getComputedStyle(root).fontSize);
@@ -169,7 +182,7 @@ function fillStore() {
   $('sList').replaceChildren(...list.map(c => card(c.code ? showNum(c.code) : c.link ? 'קישור' : 'קופון', 1, c, left(c), () => openView(c.id), !!c.code)));
   fitAll();
 }
-function openStore(key) { storeKey = key; $('store').showModal(); fillStore(); $('store').scrollTop = 0; }
+function openStore(key) { storeKey = key; show('store'); fillStore(); $('store').scrollTop = 0; }
 
 function fillView() {
   const c = cur(), n = left(c), uses = liveUses(c);
@@ -196,7 +209,7 @@ function fillView() {
   }));
   if (uses.length) $('undo').textContent = `טעות? החזרת ${inText(uses.at(-1).sum)} לקופון`;
 }
-function openView(id) { currentId = id; $('view').showModal(); fillView(); $('view').scrollTop = 0; }
+function openView(id) { currentId = id; show('view'); fillView(); $('view').scrollTop = 0; }
 
 function closeAll(except) { document.querySelectorAll('dialog[open]').forEach(d => d.id !== except && d.close()); }
 function toast(t) {
@@ -205,7 +218,7 @@ function toast(t) {
   $('toast').textContent = t; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5000);
 }
-function ask(q, yes, fn) { $('askQ').textContent = q; $('askYes').textContent = yes; onYes = fn; $('ask').showModal(); }
+function ask(q, yes, fn) { $('askQ').textContent = q; $('askYes').textContent = yes; onYes = fn; show('ask'); }
 function fail(input, err, text) {
   $(err).textContent = text;
   $(input).setAttribute('aria-invalid', !!text);
@@ -242,7 +255,7 @@ function fillPart() {
 }
 $('usePart').onclick = () => {
   $('pSum').value = ''; fillPart();
-  $('partPage').showModal(); $('pSum').focus();
+  show('partPage'); $('pSum').focus();
 };
 $('pSum').oninput = () => {
   const s = parseMoney($('pSum').value), n = left(cur()), ok = s > 0 && s <= n;
@@ -298,7 +311,7 @@ function openEdit(c, shop = '', kind = 'code') {
     return b;
   }));
   dateLook(); fail('eShop', 'eShopErr', ''); fail('eSum', 'eSumErr', '');
-  if (!$('editPage').open) $('editPage').showModal();
+  if (!$('editPage').open) show('editPage');
   $('editPage').scrollTop = 0;
   if (!c) $(shop ? 'eSum' : 'eShop').focus();
 }
@@ -348,7 +361,7 @@ let found = [];
 function importStep(n) { $('iStep1').hidden = n !== 1; $('iStep2').hidden = n !== 2; $('importPage').scrollTop = 0; }
 function openImport(text = '') {
   $('iText').value = text; fail('iText', 'iErr', ''); importStep(1);
-  if (!$('importPage').open) $('importPage').showModal();
+  if (!$('importPage').open) show('importPage');
   if (text) readMessage();
 }
 function readMessage() {
@@ -423,8 +436,8 @@ $('iStep2').onsubmit = e => {
 // הודבקה הודעה עם כמה קופונים בשדה רגיל: עוברים לבד למסך הזיהוי
 for (const id of ['eCode', 'eLink', 'eShop']) $(id).onpaste = e => {
   const t = e.clipboardData?.getData('text') || '';
-  if (cur() || parseMessage(t).items.length < 2) return;
-  e.preventDefault(); $('editPage').close(); openImport(t);
+  if (!cur() && parseMessage(t).items.length > 1) { e.preventDefault(); $('editPage').close(); return openImport(t); }
+  if (id === 'eCode' && !/https?:/i.test(t) && onlyCode(t) !== t.trim()) { e.preventDefault(); $('eCode').value = onlyCode(t); }
 };
 
 /* ---------- סנכרון ----------
@@ -534,7 +547,7 @@ async function join(code) {
     return '';
   } catch { return 'אין חיבור כרגע. כדאי לנסות שוב בעוד רגע'; }
 }
-$('openSync').onclick = () => { fail('yCode', 'yErr', ''); $('yCode').value = ''; $('syncPage').showModal(); fitAll(); };
+$('openSync').onclick = () => { fail('yCode', 'yErr', ''); $('yCode').value = ''; show('syncPage'); fitAll(); };
 $('yStart').onclick = async () => {
   $('yStart').disabled = true;
   await setLink(await derive([...crypto.getRandomValues(new Uint8Array(16))].map(b => ABC[b % 32]).join('')));
