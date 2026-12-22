@@ -1,3 +1,17 @@
+@font-face{font-family:AppHeebo;font-weight:100 900;font-display:swap;src:url(font-hb-he.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppHeebo;font-weight:100 900;font-display:swap;src:url(font-hb-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppRubik;font-weight:300 900;font-display:swap;src:url(font-rb-he.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppRubik;font-weight:300 900;font-display:swap;src:url(font-rb-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppAssistant;font-weight:200 800;font-display:swap;src:url(font-as-he.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppAssistant;font-weight:200 800;font-display:swap;src:url(font-as-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppNoto;font-weight:100 900;font-display:swap;src:url(font-nt-he.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppNoto;font-weight:100 900;font-display:swap;src:url(font-nt-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppVarela;font-weight:400;font-display:swap;src:url(font-vr-he.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppVarela;font-weight:400;font-display:swap;src:url(font-vr-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppAlef;font-weight:400;font-display:swap;src:url(font-al-he-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppAlef;font-weight:400;font-display:swap;src:url(font-al-la-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:AppAlef;font-weight:700;font-display:swap;src:url(font-al-he-700.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:AppAlef;font-weight:700;font-display:swap;src:url(font-al-la-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 @font-face{font-family:Ruhl;font-weight:500;font-display:swap;src:url(font-rh-500.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
 @font-face{font-family:Ruhl;font-weight:500;font-display:swap;src:url(font-rl-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 @font-face{font-family:Ruhl;font-weight:700;font-display:swap;src:url(font-rh-700.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
@@ -23,7 +37,7 @@
 @supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
 html{-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Plex,-apple-system,system-ui,sans-serif;font-size:1rem;line-height:1.35;overflow-wrap:anywhere;
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font,Plex),-apple-system,system-ui,sans-serif;font-size:1rem;line-height:1.35;overflow-wrap:anywhere;
   /* כדי שהעתקה לא תגרור איתה כיתובים של המסך */
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 input,textarea{-webkit-user-select:text;user-select:text}
@@ -35,7 +49,7 @@ button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding
 svg{width:1.4rem;height:1.4rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
 dialog:focus,dialog:focus-visible{outline:none}
-.money,.amount{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
+.money,.amount{direction:ltr;unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
 
 main,.in{max-width:36rem;margin:auto;padding:0 1rem}
 main{padding-top:calc(env(safe-area-inset-top) + .5rem);padding-bottom:calc(env(safe-area-inset-bottom) + 7rem)}
@@ -60,7 +74,7 @@ main{padding-top:calc(env(safe-area-inset-top) + .5rem);padding-bottom:calc(env(
 /* כשאין מקום לשניהם, הסכום יורד לשורה משלו */
 .who{flex:1 1 9.4rem;min-width:0;display:block}
 .shop{display:block;font-size:calc(1.08rem*var(--k));font-weight:600;line-height:1.25}
-.num{direction:ltr;unicode-bidi:isolate;display:block;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.num{direction:ltr;unicode-bidi:isolate;display:block;text-align:right;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
 .sub{display:block;font-size:max(12px,calc(.88rem*var(--k)));color:var(--soft);margin-top:.1rem}
 .soon{color:var(--warn);font-weight:600}.over{color:var(--bad);font-weight:600}
 .coupon .money{flex:none;margin-inline-start:auto;font-size:calc(1.15rem*var(--k));font-weight:600}
@@ -184,9 +198,9 @@ textarea:focus{outline:none}
 .code::before,.code::after{content:"";position:absolute;top:-.6rem;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--bg)}
 .code::before{right:-1.65rem}.code::after{left:-1.65rem}
 .code.first{margin:0;padding:0;border:0}.code.first::before,.code.first::after{content:none}
-output{display:block;direction:ltr;font-size:1.7rem;font-weight:600;line-height:1.3;user-select:all;-webkit-user-select:all;margin:.15rem 0 1rem;font-variant-numeric:tabular-nums;text-wrap:balance}
+output{display:block;direction:ltr;font-size:1.7rem;font-weight:600;line-height:1.3;user-select:all;-webkit-user-select:all;margin:.15rem 0 1rem;font-variant-numeric:lining-nums tabular-nums;text-wrap:balance}
 .pair{display:flex;justify-content:center;gap:2.2rem;margin-bottom:1rem}
-.pair b{display:block;direction:ltr;font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums}
+.pair b{display:block;direction:ltr;font-size:1.35rem;font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .ticket+.stack,.ticket+.stack+.btn{margin-top:1.1rem}
 #vUses ul li{position:relative;display:flex;justify-content:space-between;gap:1rem;padding:.8rem 1rem}
 #vUses li+li{border-top:1px solid var(--sep)}
@@ -217,7 +231,7 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + 3.6rem) 1rem auto}
 @media (prefers-color-scheme:dark){:root[data-look=ticket]{--bg:#161c2b;--card:#232b3f;--ink:#eef1f8;--soft:#aeb7cc;--sep:#39435c;--fill:#303a52;
   --tint:#a9bbe8;--tint-fill:#5067a0;--tint-soft:#2d3957;--frame:#a9bbe84d;--glass:#161c2be0;--warn:#f2bd85;--bad:#ff8f88;
   --next:#4b3f30;--next-ink:#f8e5cd;}}
-:root[data-look=ticket] :is(#total,.big,.price h3,.shop:not(.num),.ticket h2,.coupon .money,#sTotal b,.navbar h2){font-family:Ruhl,Plex,serif;font-weight:700}
+:root[data-look=ticket] :is(#total,.big,.price h3,.shop:not(.num),.ticket h2,.coupon .money,#sTotal b,.navbar h2){font-family:var(--font,Ruhl),Plex,serif;font-weight:700}
 :root[data-look=ticket] :is(#total,.big){font-weight:500;letter-spacing:0}
 :root[data-look=ticket] :is(.shop:not(.num),.coupon .money){font-size:calc(1.3rem*var(--k))}
 :root[data-look=ticket] .master{padding:0 0 .3rem;color:var(--ink);background:none;box-shadow:none}
@@ -288,3 +302,27 @@ dialog #toast{inset:calc(env(safe-area-inset-top) + 3.6rem) 1rem auto}
 .looks input:checked~svg{box-shadow:0 0 0 3px var(--tint)}
 .looks input:checked~i{font-weight:600;color:var(--tint)}
 .looks input:focus-visible~svg{outline:3px solid #0a84ff;outline-offset:4px}
+
+/* ---------- גופנים לבחירה בהגדרות ---------- */
+:root[data-font=heebo],.fonts [data-f=heebo]{--font:AppHeebo}
+:root[data-font=rubik],.fonts [data-f=rubik]{--font:AppRubik}
+:root[data-font=assistant],.fonts [data-f=assistant]{--font:AppAssistant}
+:root[data-font=varela],.fonts [data-f=varela]{--font:AppVarela}
+:root[data-font=alef],.fonts [data-f=alef]{--font:AppAlef}
+:root[data-font=noto],.fonts [data-f=noto]{--font:AppNoto}
+.fonts [data-f=""]{--font:initial}
+:root[data-look=ticket][data-font] :is(#total,.big){font-weight:700;letter-spacing:-.02em}
+:is(:root[data-look=ticket],:root[data-look=wallet])[data-font] #total{font-size:min(3.3rem,14vw)}
+/* גופנים רחבים: משאירים מקום למספר הקופון בשורה אחת */
+:root[data-look=ticket]:is([data-font=rubik],[data-font=varela]) #sList .money{font-size:min(calc(1.15rem*var(--k)),4.2vw);padding-right:calc(.5rem*var(--k))}
+:root[data-look=ticket]:is([data-font=rubik],[data-font=varela]) #sList .coupon{gap:.4rem;padding-inline:calc(.7rem*var(--k))}
+:root[data-look=ticket][data-font] :is(.shop:not(.num),.coupon .money){font-size:calc(1.15rem*var(--k))}
+.fonts .row{min-height:4rem;font-family:var(--font,Plex),-apple-system,sans-serif}
+.fonts input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;margin:0;cursor:pointer}
+.fonts .row>span{flex:1;min-width:0;font-size:1.15rem;line-height:1.25}
+.fonts small{display:block;font-size:.85rem;color:var(--soft)}
+.fonts b{font-size:min(1.8rem,8vw);font-weight:700;line-height:1.2}
+:root[data-look=ticket] .fonts [data-f=""] b{font-family:Ruhl,Plex,serif}
+.fonts svg{color:var(--tint);visibility:hidden}
+.fonts input:checked~svg{visibility:visible}
+.fonts input:focus-visible~span{outline:3px solid #0a84ff;outline-offset:4px}

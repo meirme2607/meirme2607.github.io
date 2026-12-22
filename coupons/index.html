@@ -31,6 +31,8 @@
   <symbol id="i-load" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 19h14"/></symbol>
   <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12.5h5"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></symbol>
+  <symbol id="i-font" viewBox="0 0 24 24"><path d="M5.5 19.5L11.5 5h1l6 14.5M8 14.5h8"/></symbol>
   <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4.5h6V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/></symbol>
 </defs></svg>
 
@@ -78,6 +80,7 @@
       <label><input type="radio" name="look" value="ticket"><svg viewBox="0 0 60 84" aria-hidden="true"><rect width="60" height="84" fill="#dfe5f3"/><rect x="18" y="10" width="24" height="8" rx="2" fill="#2c3857"/><rect x="6" y="24" width="48" height="15" rx="3" fill="#f8e5cd"/><path d="M22 25v13" stroke="#a98a63" stroke-dasharray="2 2"/><path d="M0 52a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v32H0z" fill="#fff"/><rect x="34" y="54" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="54" width="9" height="3" rx="1" fill="#2c3857"/><rect x="34" y="64" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="64" width="9" height="3" rx="1" fill="#2c3857"/><rect x="34" y="74" width="20" height="3" rx="1" fill="#2c3857"/><rect x="6" y="74" width="9" height="3" rx="1" fill="#2c3857"/></svg><i>תלוש</i></label>
       <label><input type="radio" name="look" value="wallet"><svg viewBox="0 0 60 84" aria-hidden="true"><rect width="60" height="84" fill="#f7f7fa"/><rect x="18" y="10" width="24" height="8" rx="2" fill="#26304a"/><rect x="6" y="24" width="48" height="30" rx="5" fill="#d0ddee"/><rect x="32" y="28" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="28" width="8" height="3" rx="1" fill="#26304a"/><rect x="6" y="35" width="48" height="30" rx="5" fill="#efdfcb"/><rect x="32" y="39" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="39" width="8" height="3" rx="1" fill="#26304a"/><rect x="6" y="46" width="48" height="30" rx="5" fill="#ded7ec"/><rect x="32" y="50" width="18" height="3" rx="1" fill="#26304a"/><rect x="10" y="50" width="8" height="3" rx="1" fill="#26304a"/></svg><i>ארנק</i></label>
     </div>
+    <div class="group"><button class="row nav" id="openFonts"><svg><use href="#i-font"/></svg><span>גופן</span><i id="fontNow"></i></button></div>
     <h3>גודל המלבנים</h3>
     <div class="group pad">
       <div class="slider"><span class="small" aria-hidden="true">א</span><input type="range" id="size" min="0" max="4" step="1" aria-label="גודל המלבנים"><span class="large" aria-hidden="true">א</span></div>
@@ -99,6 +102,20 @@
     <p class="foot center" id="ver"></p>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
+</dialog>
+
+<dialog class="page" id="fontPage" aria-labelledby="fTitle">
+  <div class="navbar"><span></span><h2 id="fTitle">גופן</h2><button class="back" data-close>חזרה<svg><use href="#i-back"/></svg></button></div>
+  <div class="in"><p class="lead">לוחצים על גופן, והוא מתחלף מיד בכל האפליקציה.</p>
+    <div class="group fonts" id="fonts" role="radiogroup" aria-labelledby="fTitle">
+      <label class="row" data-f=""><input type="radio" name="font" value=""><span>היתרה שלי<small>מקורי</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="heebo"><input type="radio" name="font" value="heebo"><span>היתרה שלי<small>Heebo</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="rubik"><input type="radio" name="font" value="rubik"><span>היתרה שלי<small>Rubik</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="assistant"><input type="radio" name="font" value="assistant"><span>היתרה שלי<small>Assistant</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="varela"><input type="radio" name="font" value="varela"><span>היתרה שלי<small>Varela Round</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="alef"><input type="radio" name="font" value="alef"><span>היתרה שלי<small>Alef</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+      <label class="row" data-f="noto"><input type="radio" name="font" value="noto"><span>היתרה שלי<small>Noto Sans Hebrew</small></span><b class="money">₪567</b><svg aria-hidden="true"><use href="#i-check"/></svg></label>
+    </div></div>
 </dialog>
 
 <dialog class="page" id="backupPage" aria-labelledby="bTitle">

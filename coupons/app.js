@@ -2,7 +2,7 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 13; // זהה למספר שב־sw.js
+const VERSION = 14; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
@@ -734,13 +734,19 @@ function scale() { return SCALES[prefs.size] || 1; }
 function applySize() { document.documentElement.style.setProperty('--k', scale()); fitAll(); }
 $('size').oninput = () => { setPref('size', +$('size').value); applySize(); };
 $('looks').onchange = e => { setPref('look', setLook(e.target.value)); fitAll(); };
+function fontNote() { $('fontNow').textContent = FONTS[document.documentElement.dataset.font] || 'מקורי'; }
+$('fonts').onchange = e => { setPref('font', setFont(e.target.value)); fontNote(); fitAll(); };
+$('openFonts').onclick = () => {
+  $('fonts').querySelector(`[value="${document.documentElement.dataset.font || ''}"]`).checked = true;
+  show('fontPage'); $('fontPage').scrollTop = 0;
+};
 function backupNote() { $('lastBackup').textContent = prefs.backupAt ? 'גיבוי אחרון: ' + showDate(new Date(prefs.backupAt)) : 'עוד לא נשמר גיבוי.'; }
 $('openSettings').onclick = () => {
   $('looks').querySelector(`[value=${document.documentElement.dataset.look}]`).checked = true;
   $('size').value = prefs.size ?? 2;
   const demo = { id: '', shop: 'חנות לדוגמה', base: 15000, uses: [], until: '' };
   $('sizeDemo').replaceChildren(card({ title: demo.shop, mono: true, list: [demo], onclick: null }));
-  backupNote(); show('settings'); $('settings').scrollTop = 0;
+  backupNote(); fontNote(); show('settings'); $('settings').scrollTop = 0;
 };
 
 const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
@@ -853,7 +859,7 @@ document.addEventListener('visibilitychange', () => {
   refresh(); capText(); emptyOld(); render(); sync(); worker?.update().catch(() => {});
 });
 capText(); load(); emptyOld(); applySize(); render(); startSync();
-addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll);
+addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll); document.fonts?.addEventListener('loadingdone', fitAll);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const had = navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => worker = r, () => {});
