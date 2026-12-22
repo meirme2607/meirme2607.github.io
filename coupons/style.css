@@ -153,6 +153,14 @@ textarea{display:block;width:100%;min-height:8rem;padding:.8rem 1rem;border:0;ba
 textarea:focus{outline:none}
 #iStep1 .btn.tint{margin-top:1rem}#yForm .btn{margin-top:1rem}
 
+.bin{display:grid;grid-template-columns:minmax(0,1fr);gap:.9rem}
+.bin li{background:var(--card);border-radius:.9rem;overflow:hidden}
+.gone{display:flex;align-items:center;gap:.75rem;padding:.8rem .9rem;--k:1}
+.gone .money{flex:none;font-weight:600;font-size:1.15rem}
+.acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--sep)}
+.acts .row{justify-content:center;text-align:center;padding-inline:.4rem}
+.acts .red{color:var(--bad);border-inline-start:1px solid var(--sep)}
+
 .slider{display:flex;align-items:center;gap:.9rem}
 .slider input{flex:1;min-width:0;height:2rem;margin:0;accent-color:var(--tint-fill)}
 .slider .small{font-size:.9rem}.slider .large{font-size:1.6rem}

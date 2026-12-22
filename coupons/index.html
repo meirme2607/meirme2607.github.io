@@ -59,7 +59,8 @@
     <div class="head"><h2 id="doneTitle"></h2><button class="link" id="archiveAll">העברה לארכיון</button></div>
     <ul class="list" id="done"></ul>
   </section>
-  <div class="group" id="archiveBox" hidden><button class="row nav" id="openArchive"><svg><use href="#i-box"/></svg><span>ארכיון</span><i id="archiveCount"></i></button></div>
+  <div class="group" id="archiveBox" hidden><button class="row nav" id="openArchive"><svg><use href="#i-box"/></svg><span>ארכיון</span><i id="archiveCount"></i></button>
+    <button class="row nav" id="openTrash"><svg><use href="#i-bin"/></svg><span>נמחקו לאחרונה</span><i id="trashCount"></i></button></div>
 </main>
 <div class="bar"><button class="btn main" id="add"><svg><use href="#i-plus"/></svg>הוספת קופון</button></div>
 <div id="toast" role="status" hidden></div>
@@ -104,6 +105,11 @@
 <dialog class="page" id="archivePage" aria-labelledby="aTitle">
   <div class="navbar"><span></span><h2 id="aTitle">ארכיון</h2><button class="back" data-close>חזרה<svg><use href="#i-back"/></svg></button></div>
   <div class="in"><p class="lead">קופונים בארכיון לא נספרים ביתרה.</p><ul class="list" id="aList"></ul></div>
+</dialog>
+
+<dialog class="page" id="trashPage" aria-labelledby="tTitle">
+  <div class="navbar"><span></span><h2 id="tTitle">נמחקו לאחרונה</h2><button class="back" data-close>חזרה<svg><use href="#i-back"/></svg></button></div>
+  <div class="in"><p class="lead">קופונים נשמרים כאן 30 יום ואז נמחקים לתמיד. הם לא נספרים ביתרה.</p><ul class="bin" id="tList"></ul></div>
 </dialog>
 
 <dialog class="page" id="store" aria-labelledby="sShop">

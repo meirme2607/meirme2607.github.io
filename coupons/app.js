@@ -2,12 +2,13 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 10; // זהה למספר שב־sw.js
+const VERSION = 11; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
 // כל הסכומים נשמרים באגורות שלמות.
-// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', kind:'code'|'link'|'card', code, link, cvv, arch, mod, del, uses:[{id, at, sum, off}]}
+// קופון: {id, shop, base, until:'YYYY-MM-DD'|'', kind:'code'|'link'|'card', code, link, cvv, arch, trash, mod, del, uses:[{id, at, sum, off}]}
+// trash = מתי נמחק (0 = לא נמחק, אפשר לשחזר 30 יום). del = נמחק לתמיד, נשאר רק סימן ריק כדי שהמחיקה תעבור בסנכרון.
 // היתרה היא base פחות השימושים, כך ששימושים משני מכשירים מצטרפים ולא דורסים זה את זה.
 let coupons = [], currentId = null, storeKey = null, onYes = null, toastTimer;
 
@@ -15,7 +16,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const liveUses = c => c.uses.filter(u => !u.off).sort((a, b) => a.at - b.at);
 const used = c => liveUses(c).reduce((s, u) => s + u.sum, 0);
 const left = c => Math.max(0, c.base - used(c));
-const cur = () => coupons.find(c => c.id === currentId && !c.del);
+const gone = c => c.del || c.trash > 0;
+const cur = () => coupons.find(c => c.id === currentId && !gone(c));
 const keyOf = shop => shop.toLowerCase().replace(/[\s\-־–"'׳״.]+/g, '');
 const touch = c => { c.mod = Math.max(Date.now(), (c.mod || 0) + 1); };
 
@@ -149,7 +151,7 @@ function fitAll() {
 
 // אותו מספר או אותו קישור, גם אם נכתבו עם רווחים או מקפים אחרים
 const sameKey = c => !c.code ? findLink(c.link || '') : (c.code || '').replace(/[\s-]/g, '').toLowerCase();
-const twinOf = (data, id) => sameKey(data) && coupons.find(c => !c.del && c.id !== id && sameKey(c) === sameKey(data));
+const twinOf = (data, id) => sameKey(data) && coupons.find(c => !gone(c) && c.id !== id && sameKey(c) === sameKey(data));
 const isTwin = c => live().some(x => x.id !== c.id && sameKey(c) && sameKey(x) === sameKey(c));
 
 const COLORS = ['#0a5fb4', '#1e7a3c', '#8a4b08', '#6b3fa0', '#46566e', '#0b7285'];
@@ -175,10 +177,10 @@ function card({ title, num, mono, list, onclick }) {
 }
 const title = c => c.code ? showNum(c.code) : c.link ? 'קישור' : 'קופון';
 const lastUse = c => liveUses(c).at(-1)?.at || 0;
-const usedUp = () => coupons.filter(c => !c.del && !c.arch && !left(c)).sort((a, b) => lastUse(b) - lastUse(a));
-const archived = () => coupons.filter(c => !c.del && c.arch).sort((a, b) => b.mod - a.mod);
+const usedUp = () => coupons.filter(c => !gone(c) && !c.arch && !left(c)).sort((a, b) => lastUse(b) - lastUse(a));
+const archived = () => coupons.filter(c => !gone(c) && c.arch).sort((a, b) => b.mod - a.mod);
 const shopCard = c => card({ title: c.shop, mono: true, list: [c], onclick: () => openView(c.id) });
-const live = () => coupons.filter(c => !c.del && !c.arch && left(c) > 0).sort((a, b) => rank(a) - rank(b) || a.shop.localeCompare(b.shop, 'he') || (a.id < b.id ? -1 : 1));
+const live = () => coupons.filter(c => !gone(c) && !c.arch && left(c) > 0).sort((a, b) => rank(a) - rank(b) || a.shop.localeCompare(b.shop, 'he') || (a.id < b.id ? -1 : 1));
 const inStore = key => live().filter(c => keyOf(c.shop) === key);
 
 function render() {
@@ -194,10 +196,14 @@ function render() {
   $('empty').hidden = all.length > 0;
   $('doneBox').hidden = !done.length;
   $('doneTitle').textContent = `נוצלו (${done.length})`;
-  $('archiveBox').hidden = !arch.length;
+  const bin = trashed();
+  $('archiveBox').hidden = !arch.length && !bin.length;
+  $('openArchive').hidden = !arch.length; $('openTrash').hidden = !bin.length;
+  $('trashCount').textContent = bin.length;
   $('archiveCount').textContent = arch.length;
   $('total').firstElementChild.textContent = money(all.filter(c => !expired(c)).reduce((s, c) => s + left(c), 0));
   if ($('archivePage').open) fillArchive();
+  if ($('trashPage').open) fillTrash();
   if ($('store').open) fillStore();
   if (currentId && ['view', 'partPage', 'editPage'].some(d => $(d).open)) {
     if (cur()) { if ($('view').open) fillView(); if ($('partPage').open) fillPart(); }
@@ -220,6 +226,39 @@ function fillArchive() {
   if (!list.length) return $('archivePage').close();
   $('aList').replaceChildren(...list.map(shopCard));
 }
+/* נמחקו לאחרונה */
+const KEEP_DAYS = 30;
+const trashed = () => coupons.filter(c => !c.del && c.trash > 0).sort((a, b) => b.trash - a.trash);
+const trashDays = c => Math.max(1, Math.ceil(KEEP_DAYS - (Date.now() - c.trash) / 864e5));
+function wipe(c) { Object.assign(c, { del: true, trash: 0, shop: '', code: '', link: '', cvv: '', arch: false, until: '', base: 0, uses: [] }); touch(c); }
+// מה שעברו עליו 30 יום נמחק לתמיד
+function emptyOld() {
+  const old = trashed().filter(c => Date.now() - c.trash > KEEP_DAYS * 864e5);
+  old.forEach(wipe);
+  if (old.length) store();
+}
+function fillTrash() {
+  const list = trashed();
+  if (!list.length) return $('trashPage').close();
+  $('tList').replaceChildren(...list.map(c => {
+    const li = make('li'), top = make('div', 'gone'), who = make('span', 'who'), mono = make('span', 'mono', [...c.shop.trim()][0]), acts = make('div', 'acts');
+    mono.style.background = colorOf(c.shop); mono.setAttribute('aria-hidden', 'true');
+    who.append(make('span', 'shop', c.shop));
+    if (c.code) who.append(make('span', 'sub num', showNum(c.code)));
+    const n = trashDays(c);
+    who.append(make('span', 'sub', n === 1 ? 'יימחק לתמיד מחר' : `יימחק לתמיד בעוד ${n} ימים`));
+    top.append(mono, who, make('span', 'money', money(left(c))));
+    const back = make('button', 'row act', 'שחזור'), kill = make('button', 'row act red', 'מחיקה לתמיד');
+    back.setAttribute('aria-label', `שחזור הקופון של ${c.shop}`); kill.setAttribute('aria-label', `מחיקה לתמיד של הקופון של ${c.shop}`);
+    // הסנכרון מחליף את האובייקטים, ולכן מחפשים שוב לפי המזהה
+    const again = () => trashed().find(x => x.id === c.id);
+    back.onclick = () => { const x = again(); if (!x) return; x.trash = 0; touch(x); save(); toast(x.arch ? 'הקופון שוחזר לארכיון' : 'הקופון שוחזר'); };
+    kill.onclick = () => ask(`למחוק לתמיד את הקופון של ${c.shop}? אי אפשר יהיה לשחזר אותו.`, 'מחיקה לתמיד', () => { const x = again(); if (x) { wipe(x); save(); toast('הקופון נמחק לתמיד'); } });
+    acts.append(back, kill); li.append(top, acts);
+    return li;
+  }));
+}
+$('openTrash').onclick = () => { show('trashPage'); fillTrash(); $('trashPage').scrollTop = 0; };
 $('openArchive').onclick = () => { show('archivePage'); fillArchive(); };
 $('archiveAll').onclick = () => {
   const list = usedUp(), n = list.length;
@@ -417,10 +456,10 @@ function keepCoupon(c, data, sum, more) {
   }
   closeAll('store'); save(); toast('הקופון נשמר');
 }
-$('del').onclick = () => ask(`למחוק את הקופון של ${cur().shop}? אי אפשר לבטל מחיקה.`, 'מחיקה', () => {
+$('del').onclick = () => ask(`למחוק את הקופון של ${cur().shop}? אפשר לשחזר אותו במשך ${KEEP_DAYS} יום.`, 'מחיקה', () => {
   const c = cur();
-  if (c) { Object.assign(c, { del: true, shop: '', code: '', link: '', cvv: '', arch: false, until: '', base: 0, uses: [] }); touch(c); }
-  closeAll('store'); save(); toast('הקופון נמחק');
+  if (c) { c.trash = Date.now(); touch(c); }
+  closeAll('store'); save(); toast('הועבר ל״נמחקו לאחרונה״');
 });
 
 /* ---------- קופונים מתוך הודעה ---------- */
@@ -538,7 +577,7 @@ async function unseal(l, data) {
 }
 
 const tidy = list => list.map(c => ({
-  id: c.id, shop: c.shop, base: c.base, until: c.until || '', kind: kindOf(c), code: c.code || '', link: c.link || '', cvv: c.cvv || '', arch: !!c.arch, mod: c.mod, del: !!c.del,
+  id: c.id, shop: c.shop, base: c.base, until: c.until || '', kind: kindOf(c), code: c.code || '', link: c.link || '', cvv: c.cvv || '', arch: !!c.arch, trash: c.trash || 0, mod: c.mod, del: !!c.del,
   uses: c.uses.map(u => ({ id: u.id, at: u.at, sum: u.sum, off: !!u.off })).sort((a, b) => a.id < b.id ? -1 : 1),
 })).sort((a, b) => a.id < b.id ? -1 : 1);
 function merge(a, b) {
@@ -685,7 +724,7 @@ function missing(list) {
   for (const c of list) {
     let id = c.id;
     while (mine.get(id)?.del) id += 'r';
-    if (!mine.has(id)) out.push({ ...c, id });
+    if (!mine.has(id) || mine.get(id).trash) out.push({ ...c, id });
   }
   return out;
 }
@@ -694,8 +733,11 @@ function restore(list) {
   if (!add.length) return ask(list.length ? 'כל הקופונים שבגיבוי כבר נמצאים כאן.' : 'אין קופונים בגיבוי הזה.', 'הבנתי', () => {});
   ask(`בגיבוי ${list.length} קופונים, ומתוכם ${add.length} חסרים כאן. להוסיף אותם? קופונים שכבר נמצאים כאן לא ישתנו.`, 'שחזור', () => {
     const now = missing(list);
-    for (const c of now) touch(c);
-    coupons.push(...now); closeAll(); save(); toast(now.length === 1 ? 'שוחזר קופון אחד' : `שוחזרו ${now.length} קופונים`);
+    for (const c of now) {
+      const here = coupons.find(x => x.id === c.id); // נמצא ב״נמחקו לאחרונה״
+      if (here) { here.trash = 0; touch(here); } else { touch(c); coupons.push(c); }
+    }
+    closeAll(); save(); toast(now.length === 1 ? 'שוחזר קופון אחד' : `שוחזרו ${now.length} קופונים`);
   });
 }
 let sealed = null; // גיבוי מוצפן שמחכה לסיסמה
@@ -708,7 +750,7 @@ function openBackup(box) {
   $('bPass').value = ''; fail('bPass', 'bErr', ''); show('backupPage');
 }
 async function saveBackup(pass) {
-  const list = tidy(coupons.filter(c => !c.del)), out = { app: 'coupons', v: 1, at: Date.now() };
+  const list = tidy(coupons.filter(c => !gone(c))), out = { app: 'coupons', v: 1, at: Date.now() };
   if (pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
     const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(pass, salt), new TextEncoder().encode(JSON.stringify(list)));
@@ -724,7 +766,7 @@ async function saveBackup(pass) {
   }
   setPref('backupAt', Date.now()); backupNote();
 }
-$('openBackup').onclick = () => coupons.some(c => !c.del) ? openBackup(null) : toast('אין עדיין קופונים לגבות');
+$('openBackup').onclick = () => coupons.some(c => !gone(c)) ? openBackup(null) : toast('אין עדיין קופונים לגבות');
 $('openRestore').onclick = () => { $('file').value = ''; $('file').click(); };
 $('file').onchange = async () => {
   const f = $('file').files[0];
@@ -766,9 +808,9 @@ function refresh() { if (stale && !['editPage', 'importPage', 'partPage', 'syncP
 document.addEventListener('visibilitychange', () => {
   listen();
   if (document.hidden) return;
-  refresh(); capText(); render(); sync(); worker?.update().catch(() => {});
+  refresh(); capText(); emptyOld(); render(); sync(); worker?.update().catch(() => {});
 });
-capText(); load(); applySize(); render(); startSync();
+capText(); load(); emptyOld(); applySize(); render(); startSync();
 addEventListener('resize', fitAll); document.fonts?.ready.then(fitAll);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const had = navigator.serviceWorker.controller;
