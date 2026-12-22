@@ -8,12 +8,12 @@
 @font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(font-la-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 :root{
   --bg:#f2f2f7;--card:#fff;--ink:#1c1c1e;--soft:#636366;--sep:#d8d8dd;--fill:#e5e5ea;
-  --tint:#0a58c2;--tint-fill:#0a58c2;--tint-soft:#dfeafa;--warn:#964600;--bad:#c4241a;--glass:#f2f2f7d9;
+  --tint:#0a58c2;--tint-fill:#0a58c2;--tint-soft:#dfeafa;--frame:#0a58c252;--warn:#964600;--bad:#c4241a;--glass:#f2f2f7d9;
   --k:1;color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#000;--card:#1c1c1e;--ink:#fff;--soft:#aeaeb2;--sep:#38383a;--fill:#2c2c2e;
-  --tint:#6cabff;--tint-fill:#1a66d6;--tint-soft:#12294a;--warn:#ffb340;--bad:#ff6961;--glass:#000000cc;
+  --tint:#6cabff;--tint-fill:#1a66d6;--tint-soft:#12294a;--frame:#6cabff5c;--warn:#ffb340;--bad:#ff6961;--glass:#000000cc;
 }}
 /* באייפון: גודל הטקסט הולך לפי ההגדרה של הטלפון */
 @supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
@@ -46,6 +46,8 @@ main{padding-top:calc(env(safe-area-inset-top) + .5rem);padding-bottom:calc(env(
 
 .list{display:grid;grid-template-columns:minmax(0,1fr);gap:calc(.6rem*var(--k));margin-top:1.1rem}
 .coupon{display:flex;align-items:center;gap:calc(.75rem*var(--k));width:100%;text-align:start;background:var(--card);border-radius:calc(1rem*var(--k));padding:calc(.8rem*var(--k)) calc(.9rem*var(--k))}
+/* מסגרת דקה סביב כל קופון במסך החנות */
+#sList .coupon{border:1px solid var(--frame)}
 .mono{display:grid;place-items:center;flex:none;width:calc(2.5rem*var(--k));height:calc(2.5rem*var(--k));border-radius:calc(.7rem*var(--k));color:#fff;font-size:calc(1.15rem*var(--k));font-weight:600}
 .who{flex:1;min-width:0;display:block}
 .shop{display:block;font-size:calc(1.08rem*var(--k));font-weight:600;line-height:1.25}
