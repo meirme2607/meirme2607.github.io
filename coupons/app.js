@@ -2,7 +2,7 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 14; // זהה למספר שב־sw.js
+const VERSION = 15; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
@@ -433,8 +433,33 @@ const textFields = ['eShop', 'eSum', 'eCode', 'eLink', 'eExp', 'eCvv'];
 $('editForm').addEventListener('input', e => {
   if (!textFields.includes(e.target.id)) return;
   cleanField(e.target);
+  if (e.target.id === 'eShop' || e.target.id === 'eSum') fail(e.target.id, e.target.id + 'Err', '');
   if (e.target.id === 'eCode' && e.inputType === 'insertFromPaste' && !/https?:/i.test(e.target.value)) e.target.value = onlyCode(e.target.value);
 }, true);
+
+// שורה אחת עם החנות שנבחרה. לחיצה פותחת את כל החנויות
+let shopList = [];
+function openShops(open) {
+  const now = $('eShop').value.trim(), isNew = !$('fShop').hidden;
+  $('pickShop').setAttribute('aria-expanded', open);
+  $('pickNow').textContent = isNew ? 'חנות חדשה' : now || 'בחירה';
+  $('eShops').hidden = !open;
+  if (!open) return $('eShops').replaceChildren();
+  const row = (id, text, on, pick) => {
+    const b = make('button', 'row' + (on ? ' on' : '')); b.type = 'button'; if (id) b.id = id;
+    b.append(make('span', '', text)); if (on) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { fail('eShop', 'eShopErr', ''); pick(); };
+    return b;
+  };
+  $('eShops').replaceChildren(row('newShop', 'חנות חדשה', false, () => {
+    if (!isNew) $('eShop').value = '';
+    $('fShop').hidden = false; openShops(false); $('eShop').focus();
+  }), ...shopList.map(name => row('', name, !isNew && name === now, () => {
+    $('eShop').value = name; $('fShop').hidden = true; openShops(false); $('pickShop').focus({ preventScroll: true });
+    if (!$('eSum').value) $('eSum').focus();
+  })));
+}
+$('pickShop').onclick = () => openShops($('eShops').hidden);
 
 function openEdit(c, shop = '', kind = 'code') {
   currentId = c ? c.id : null;
@@ -449,17 +474,14 @@ function openEdit(c, shop = '', kind = 'code') {
   setKind(c ? kindOf(c) : kind); fail('eLink', 'eLinkErr', ''); fail('eExp', 'eExpErr', '');
   $('more').hidden = $('importBox').hidden = !!c;
   $('fSum').hidden = !!c && !left(c);
-  const shops = c || shop ? [] : [...new Map(live().reverse().map(x => [keyOf(x.shop), x.shop])).values()].reverse().slice(0, 6);
-  $('eShops').hidden = !shops.length;
-  $('eShops').replaceChildren(...shops.map(name => {
-    const b = make('button', '', name); b.type = 'button';
-    b.onclick = () => { $('eShop').value = name; fail('eShop', 'eShopErr', ''); $('eSum').focus(); };
-    return b;
-  }));
+  // חנויות שכבר יש, לפי א״ב. בעריכה ובהוספה מתוך חנות השם כבר ידוע
+  shopList = c || shop ? [] : [...new Map(coupons.filter(x => !gone(x)).sort((x, y) => x.mod - y.mod).map(x => [keyOf(x.shop), x.shop])).values()].sort((x, y) => x.localeCompare(y, 'he'));
+  $('pickShop').hidden = !shopList.length; $('fShop').hidden = shopList.length > 0;
+  openShops(false);
   dateLook(); fail('eShop', 'eShopErr', ''); fail('eSum', 'eSumErr', '');
   if (!$('editPage').open) show('editPage');
   $('editPage').scrollTop = 0;
-  if (!c) $(shop ? 'eSum' : 'eShop').focus();
+  if (!c && !shopList.length) $(shop ? 'eSum' : 'eShop').focus();
 }
 const dateLook = () => $('eDate').parentElement.classList.toggle('none', !$('eDate').value);
 $('eDate').oninput = $('eDate').onchange = dateLook;
@@ -471,14 +493,14 @@ $('editForm').onsubmit = e => {
   textFields.forEach(id => cleanField($(id)));
   const c = cur(), shop = $('eShop').value.trim(), usedUp = c && !left(c);
   const sum = usedUp ? 0 : parseMoney($('eSum').value);
-  const badShop = fail('eShop', 'eShopErr', shop ? '' : 'צריך לכתוב את שם החנות');
+  const badShop = fail('eShop', 'eShopErr', shop ? '' : $('fShop').hidden ? 'צריך לבחור חנות' : 'צריך לכתוב את שם החנות');
   const badSum = fail('eSum', 'eSumErr', usedUp || sum > 0 ? '' : 'צריך לכתוב סכום, למשל 100');
   const kind = pickedKind(), url = kind === 'link' ? findLink($('eLink').value) : '';
   const until = kind === 'card' ? expDate($('eExp').value) : $('eDate').value;
   const badLink = fail('eLink', 'eLinkErr', kind === 'link' && !url ? 'לא מצאנו כאן קישור. צריך להדביק אותו מההודעה' : '');
   const badExp = fail('eExp', 'eExpErr', until === undefined ? 'צריך לכתוב חודש ושנה, למשל 08/27' : '');
   const bad = badShop ? 'eShop' : badSum ? 'eSum' : badLink ? 'eLink' : badExp ? 'eExp' : '';
-  if (bad) return $(bad).focus();
+  if (bad) return $(bad === 'eShop' && $('fShop').hidden ? 'pickShop' : bad).focus();
   const data = { shop, until, kind, link: kind === 'link' ? url : c?.link || '', code: kind === 'link' ? '' : $('eCode').value.trim(), cvv: kind === 'card' ? $('eCvv').value : '' };
   const twin = twinOf(data, c?.id), more = e.submitter?.value === 'more';
   const keep = () => keepCoupon(c && cur(), data, sum, more);

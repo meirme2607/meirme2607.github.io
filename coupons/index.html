@@ -188,8 +188,9 @@
   <form class="in" id="editForm" novalidate>
     <div class="group" id="importBox"><button type="button" class="row nav act" id="openImport"><svg><use href="#i-msg"/></svg><span>מילוי אוטומטי מתוך הודעה</span></button></div>
     <div class="group">
-      <div class="row"><label for="eShop">חנות</label><input id="eShop" autocomplete="off" maxlength="60" placeholder="שם החנות" aria-describedby="eShopErr"></div>
-      <div class="chips" id="eShops" role="group" aria-label="חנויות שכבר ברשימה"></div>
+      <button type="button" class="row nav pick" id="pickShop" aria-expanded="false" aria-controls="eShops"><span>חנות</span><i id="pickNow"></i></button>
+      <div class="options" id="eShops" role="group" aria-label="בחירת חנות" hidden></div>
+      <div class="row" id="fShop"><label for="eShop">שם החנות</label><input id="eShop" autocomplete="off" maxlength="60" placeholder="למשל שופרסל" aria-describedby="eShopErr"></div>
       <div class="row" id="fSum"><label for="eSum">יתרה</label><div class="sum"><input id="eSum" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="eSumErr"></div></div>
     </div>
     <p class="err" id="eShopErr" role="alert"></p><p class="err" id="eSumErr" role="alert"></p>
