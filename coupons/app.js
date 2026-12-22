@@ -85,6 +85,12 @@ function onlyCode(text) {
   const found = (t.match(/[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*/g) || []).filter(x => /\d/.test(x) && x.length >= 6);
   return found.sort((a, b) => b.length - a.length)[0] || t;
 }
+// באייפון קרה שכיתובי הטופס נדבקו לערך של שדה. חותכים מהכיתוב הראשון והלאה, בכל שדה, בכל שינוי ולפני שמירה
+const FORM_TEXT = /(?:בתוקף עד|קוד הקופון|מספר הכרטיס)?\s*\(לא חובה\)|שמירה\s*שמירה|שמירה והוספת עוד|כמה כסף יש בקופון|מה קיבלת\?|הקישור לקופון|אפשר להדביק את כל ההודעה|לכרטיס מתנה נטען|לחיצה לבחירת תאריך/;
+function cleanField(input) {
+  const at = input.value.search(FORM_TEXT);
+  if (at >= 0) input.value = input.value.slice(0, at).trim();
+}
 const kindOf = c => c.kind || 'code';
 const digits = t => /^\d[\d\s-]*$/.test(t) ? t.replace(/[\s-]/g, '') : t;
 const showNum = t => /^\d{7,}$/.test(digits(t)) ? digits(t).replace(/(\d{4})(?=\d)/g, '$1 ') : t;
@@ -290,6 +296,13 @@ $('eExp').oninput = e => {
 };
 $('eCvv').oninput = () => { $('eCvv').value = $('eCvv').value.replace(/\D/g, ''); };
 
+const textFields = ['eShop', 'eSum', 'eCode', 'eLink', 'eExp', 'eCvv'];
+$('editForm').addEventListener('input', e => {
+  if (!textFields.includes(e.target.id)) return;
+  cleanField(e.target);
+  if (e.target.id === 'eCode' && e.inputType === 'insertFromPaste' && !/https?:/i.test(e.target.value)) e.target.value = onlyCode(e.target.value);
+}, true);
+
 function openEdit(c, shop = '', kind = 'code') {
   currentId = c ? c.id : null;
   $('eTitle').textContent = c ? 'עריכת הקופון' : 'קופון חדש';
@@ -323,6 +336,7 @@ $('vAdd').onclick = () => { const shop = cur().shop; $('view').close(); openEdit
 $('edit').onclick = () => openEdit(cur());
 $('editForm').onsubmit = e => {
   e.preventDefault();
+  textFields.forEach(id => cleanField($(id)));
   const c = cur(), shop = $('eShop').value.trim(), usedUp = c && !left(c);
   const sum = usedUp ? 0 : parseMoney($('eSum').value);
   const badShop = fail('eShop', 'eShopErr', shop ? '' : 'צריך לכתוב את שם החנות');

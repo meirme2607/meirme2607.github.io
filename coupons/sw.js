@@ -1,5 +1,5 @@
 // בכל שינוי באפליקציה מעלים את מספר הגרסה, והטלפון יוריד את החדשה.
-const CACHE = 'coupons-5';
+const CACHE = 'coupons-6';
 const FILES = ['./', 'index.html', 'app.js', 'parse.js', 'manifest.webmanifest', 'font-he.woff2', 'font-la.woff2',
   'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
