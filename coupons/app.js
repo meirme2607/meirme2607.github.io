@@ -1,6 +1,6 @@
 'use strict';
-// כתובת מסד הנתונים של Firebase. כל עוד היא ריקה, הסנכרון מוסתר והכול נשמר רק במכשיר.
-const DB = '';
+// כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
+const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync';
