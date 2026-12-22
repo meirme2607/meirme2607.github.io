@@ -2,7 +2,7 @@
 // כתובת מסד הנתונים של Firebase. היא לא סודית: הגישה מוגבלת בחוקים והתוכן מוצפן.
 const DB = 'https://test-499ea-default-rtdb.europe-west1.firebasedatabase.app';
 
-const VERSION = 8; // זהה למספר שב־sw.js
+const VERSION = 9; // זהה למספר שב־sw.js
 
 const $ = id => document.getElementById(id);
 const KEY = 'coupons.v2', OLD_KEY = 'coupons.v1', SYNC_KEY = 'coupons.sync', PREF_KEY = 'coupons.prefs';
@@ -152,7 +152,7 @@ const sameKey = c => !c.code ? findLink(c.link || '') : (c.code || '').replace(/
 const twinOf = (data, id) => sameKey(data) && coupons.find(c => !c.del && c.id !== id && sameKey(c) === sameKey(data));
 const isTwin = c => live().some(x => x.id !== c.id && sameKey(c) && sameKey(x) === sameKey(c));
 
-const COLORS = ['#0a5fb4', '#1e7a3c', '#8a4b08', '#6b3fa0', '#a8145a', '#0b7285'];
+const COLORS = ['#0a5fb4', '#1e7a3c', '#8a4b08', '#6b3fa0', '#46566e', '#0b7285'];
 const colorOf = shop => COLORS[[...keyOf(shop)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) % COLORS.length];
 // מלבן ברשימה. {title, num, mono, list, onclick}
 function card({ title, num, mono, list, onclick }) {
@@ -160,7 +160,6 @@ function card({ title, num, mono, list, onclick }) {
   if (mono) { const m = make('span', 'mono', [...title.trim()][0]); m.style.background = colorOf(title); m.setAttribute('aria-hidden', 'true'); b.append(m); }
   who.append(make('span', num ? 'num shop' : 'shop', title));
   const sub = make('span', 'sub'), parts = [];
-  if (list.length > 1) parts.push(make('span', '', `${list.length} קופונים`));
   if (sum) {
     const [t, k] = whenText(first);
     if (t) parts.push(make('span', k, t));
@@ -197,10 +196,7 @@ function render() {
   $('doneTitle').textContent = `נוצלו (${done.length})`;
   $('archiveBox').hidden = !arch.length;
   $('archiveCount').textContent = arch.length;
-  const good = all.filter(c => !expired(c)), soon = good.filter(c => daysLeft(c.until) <= 30).length;
-  $('total').firstElementChild.textContent = money(good.reduce((s, c) => s + left(c), 0));
-  $('totalInfo').textContent = [good.length === 1 ? 'קופון אחד' : `${good.length} קופונים`,
-    soon && (soon === 1 ? 'אחד פג בחודש הקרוב' : `${soon} פגים בחודש הקרוב`)].filter(Boolean).join(' · ');
+  $('total').firstElementChild.textContent = money(all.filter(c => !expired(c)).reduce((s, c) => s + left(c), 0));
   if ($('archivePage').open) fillArchive();
   if ($('store').open) fillStore();
   if (currentId && ['view', 'partPage', 'editPage'].some(d => $(d).open)) {
@@ -215,7 +211,7 @@ function fillStore() {
   const list = inStore(storeKey);
   if (!list.length) return $('store').close();
   $('sShop').textContent = list[0].shop;
-  $('sTotal').replaceChildren(list.length > 1 ? `${list.length} קופונים · יתרה ` : 'יתרה ', make('b', 'money', money(total(list))));
+  $('sTotal').replaceChildren('יתרה', make('b', 'money', money(total(list))));
   $('sList').replaceChildren(...list.map(c => card({ title: title(c), num: !!c.code, list: [c], onclick: () => openView(c.id) })));
   fitAll();
 }

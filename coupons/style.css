@@ -1,17 +1,25 @@
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(font-he-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(font-la-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:Plex;font-weight:500;font-display:swap;src:url(font-he-500.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Plex;font-weight:500;font-display:swap;src:url(font-la-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(font-he-600.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(font-la-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(font-he-700.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(font-la-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+2212}
 :root{
   --bg:#f2f2f7;--card:#fff;--ink:#1c1c1e;--soft:#636366;--sep:#d8d8dd;--fill:#e5e5ea;
-  --tint:#a8145a;--tint-fill:#a8145a;--tint-soft:#f6e3ec;--warn:#964600;--bad:#c4241a;--glass:#f2f2f7d9;
+  --tint:#0a58c2;--tint-fill:#0a58c2;--tint-soft:#dfeafa;--warn:#964600;--bad:#c4241a;--glass:#f2f2f7d9;
   --k:1;color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#000;--card:#1c1c1e;--ink:#fff;--soft:#aeaeb2;--sep:#38383a;--fill:#2c2c2e;
-  --tint:#ff7db4;--tint-fill:#b81e68;--tint-soft:#3d1628;--warn:#ffb340;--bad:#ff6961;--glass:#000000cc;
+  --tint:#6cabff;--tint-fill:#1a66d6;--tint-soft:#12294a;--warn:#ffb340;--bad:#ff6961;--glass:#000000cc;
 }}
 /* באייפון: גודל הטקסט הולך לפי ההגדרה של הטלפון */
 @supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
 html{-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,system-ui,sans-serif;font-size:1rem;line-height:1.35;overflow-wrap:anywhere;
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Plex,-apple-system,system-ui,sans-serif;font-size:1rem;line-height:1.35;overflow-wrap:anywhere;
   /* כדי שהעתקה לא תגרור איתה כיתובים של המסך */
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 input,textarea{-webkit-user-select:text;user-select:text}
@@ -32,10 +40,9 @@ main{padding-top:calc(env(safe-area-inset-top) + .5rem);padding-bottom:calc(env(
 .round{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;background:var(--card);color:var(--tint)}
 .round:active,.row.nav:active,.row.act:active,.coupon:active{background:var(--fill)}
 
-.master{border-radius:1.4rem;padding:1.35rem 1.35rem 1.25rem;color:#fff;background:linear-gradient(150deg,#c4256f,#7d0d42);box-shadow:0 10px 24px -12px #7d0d4299}
+.master{border-radius:1.4rem;padding:1.7rem 1.2rem 1.6rem;color:#fff;background:linear-gradient(150deg,#24395f,#0f1a30);box-shadow:0 10px 24px -14px #0f1a30b3;text-align:center}
 .master h1{font-size:1rem;font-weight:500}
 #total{font-size:min(3rem,14vw);font-weight:700;line-height:1.15;letter-spacing:-.02em}
-.info{font-size:.95rem;margin-top:.3rem}
 
 .list{display:grid;grid-template-columns:minmax(0,1fr);gap:calc(.6rem*var(--k));margin-top:1.1rem}
 .coupon{display:flex;align-items:center;gap:calc(.75rem*var(--k));width:100%;text-align:start;background:var(--card);border-radius:calc(1rem*var(--k));padding:calc(.8rem*var(--k)) calc(.9rem*var(--k))}
@@ -138,6 +145,7 @@ input::placeholder{color:var(--soft);opacity:.75}
 .lead{color:var(--soft);margin:.2rem .3rem 1.1rem}
 .sumline{color:var(--soft);text-align:center}
 .sumline b{color:var(--ink)}
+#sTotal b{display:block;font-size:2.2rem;line-height:1.2}
 #editForm>.stack,#backupForm>.btn{margin-top:1.4rem}
 textarea{display:block;width:100%;min-height:8rem;padding:.8rem 1rem;border:0;background:none;resize:vertical}
 textarea:focus{outline:none}
